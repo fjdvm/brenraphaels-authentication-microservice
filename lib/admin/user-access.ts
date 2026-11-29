@@ -1,3 +1,4 @@
+import { moduleLabel } from "@/lib/utils/ui-label";
 import { z } from "zod";
 
 import { MANAGEMENT_REFUSAL } from "./management-module";
@@ -56,7 +57,7 @@ const updateAccessSchema = z.object({
 
 const moduleList = (modules: ModuleRef[]) =>
   modules
-    .map((module) => `${module.system} ${module.name}`)
+    .map((module) => `${module.system} ${moduleLabel(module.system, module.name)}`)
     .sort()
     .join(", ");
 

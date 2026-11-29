@@ -10,7 +10,7 @@ import {
   type SelectableSystem,
 } from "@/lib/admin/module-selection";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
 type ModuleAccessMatrixProps = {
   systems: SelectableSystem[];
@@ -73,7 +73,7 @@ export function ModuleAccessMatrix({ systems, selected, setSelected, density = "
                     onChange={() => setSelected((current) => toggleModule(current, module.id))}
                     value={module.id}
                   />
-                  {module.name}
+                  {moduleLabel(system.name, module.name)}
                 </label>
               ))}
             </div>

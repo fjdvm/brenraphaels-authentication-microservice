@@ -22,7 +22,7 @@ import {
   type RequestTab,
 } from "@/lib/admin/account-requests";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
 type Props = {
   heading: ReactNode;
@@ -291,7 +291,7 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
                     <li key={module.name}>
                       <label className={cn("flex items-center gap-2 text-sm", !module.requested && "text-placeholder")}>
                         <Checkbox checked={module.requested} disabled readOnly />
-                        {module.name}
+                        {moduleLabel(group.system, module.name)}
                       </label>
                     </li>
                   ))}

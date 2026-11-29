@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { FigmaIcon } from "@/components/ui/figma-icon";
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
 /**
  * Figma "Staff home": one card per Accessible System, naming the Modules the User holds. A card
@@ -59,7 +59,7 @@ export function SystemLaunchCards({ systems }: { systems: AccessibleSystem[] }) 
                   className="rounded-md border border-input bg-surface px-2.5 py-[5px] text-[13px] font-medium text-[#3f3f46]"
                   key={moduleName}
                 >
-                  {moduleName}
+                  {moduleLabel(system.name, moduleName)}
                 </li>
               ))}
             </ul>
