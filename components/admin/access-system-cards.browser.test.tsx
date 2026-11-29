@@ -29,6 +29,16 @@ describe("AccessSystemCards", () => {
     expect(within(card).getByText("4 of 5 modules")).toBeTruthy();
     expect(within(card).getByText(crms.description!)).toBeTruthy();
     expect(within(card).getByText("Open CREOMS")).toBeTruthy();
+    expect(within(card).getByText("Customer Relationship & Ecommerce Ordering Management System")).toBeTruthy();
+    expect(within(card).getByRole("img", { name: "Bren Raphael's" })).toBeTruthy();
+  });
+
+  it("falls back to the short name for a System without a logo", () => {
+    render(<AccessSystemCards systems={[{ ...crms, id: "scms", name: "SCMS", iconName: null }]} />);
+
+    const card = screen.getByRole("link", { name: /SCMS/ });
+    expect(within(card).getByText("SCMS")).toBeTruthy();
+    expect(within(card).queryByRole("img")).toBeNull();
   });
 
   it("says one module, not one modules", () => {

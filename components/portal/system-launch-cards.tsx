@@ -2,6 +2,7 @@ import { LayoutGrid } from "lucide-react";
 
 import { OpenSystemLink } from "@/components/portal/open-system-link";
 import { pluralModules, systemStyle } from "@/components/portal/system-style";
+import { SystemWordmark, systemNameFontClass, systemNameFontStyle } from "@/components/portal/system-wordmark";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FigmaIcon } from "@/components/ui/figma-icon";
@@ -37,19 +38,29 @@ export function SystemLaunchCards({ systems }: { systems: AccessibleSystem[] }) 
             key={system.id}
           >
             <div className="flex w-full items-center justify-between">
-              <span className={cn("flex items-start rounded-xl p-3.5", style.tile)}>
-                {style.figmaIcon ? (
-                  <FigmaIcon name={style.figmaIcon} />
-                ) : (
-                  <Icon aria-hidden="true" className={cn("size-[26px]", style.accent)} strokeWidth={1.75} />
-                )}
-              </span>
+              {style.wordmark ? (
+                <SystemWordmark src={style.wordmark} />
+              ) : (
+                <span className={cn("flex items-start rounded-xl p-3.5", style.tile)}>
+                  {style.figmaIcon ? (
+                    <FigmaIcon name={style.figmaIcon} />
+                  ) : (
+                    <Icon aria-hidden="true" className={cn("size-[26px]", style.accent)} strokeWidth={1.75} />
+                  )}
+                </span>
+              )}
               <Badge className="bg-[#f1f1f3] text-[#52525b]" variant="muted">
                 {system.grantedModules} of {system.totalModules} {pluralModules(system.totalModules)}
               </Badge>
             </div>
             <div className="flex w-full flex-col gap-1 pt-5">
-              <h2 className="text-2xl font-semibold text-foreground">{uiLabel(system.name)}</h2>
+              {style.fullName ? (
+                <h2 className={cn("text-2xl leading-tight", systemNameFontClass)} style={systemNameFontStyle}>
+                  {style.fullName}
+                </h2>
+              ) : (
+                <h2 className="text-2xl font-semibold text-foreground">{uiLabel(system.name)}</h2>
+              )}
               {system.description ? <p className="line-clamp-2 text-[15px] text-on-surface-variant" title={system.description}>{system.description}</p> : null}
             </div>
             <ul aria-label={`${uiLabel(system.name)} modules`} className="flex w-full flex-wrap gap-2">
