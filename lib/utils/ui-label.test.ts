@@ -19,9 +19,9 @@ it("shows CREOMS Dashboard as Overview and Tickets as Customer Support, other Sy
 });
 
 it("orders CREOMS Modules as the CREOMS sidebar does, Overview first, and leaves other Systems alone", () => {
-  const names = ["Tickets", "Reports", "Orders", "Dashboard", "Customer Profiles", "Management", "Feedback", "Zeta"];
+  const names = ["Tickets", "Products & Stocks", "Orders", "Dashboard", "Customer Profiles", "Management", "Zeta"];
   expect(sortModules("CRMS", names.map((name) => ({ name }))).map((m) => m.name)).toEqual(
-    ["Dashboard", "Customer Profiles", "Orders", "Tickets", "Feedback", "Reports", "Management", "Zeta"],
+    ["Dashboard", "Customer Profiles", "Orders", "Products & Stocks", "Tickets", "Management", "Zeta"],
   );
   expect(sortModules("POS", [{ name: "B" }, { name: "A" }]).map((m) => m.name)).toEqual(["B", "A"]);
 });

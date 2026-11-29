@@ -22,18 +22,19 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "http://localhost:3000/api/portal/callback", // ignored in production
     ],
     iconName: "users",
-    description: "Customer profiles, orders, support tickets and conversations, and feedback.",
+    description: "Customer profiles, orders, products and stocks, support tickets and conversations, and approvals.",
+    // The CREOMS sidebar groups (owner's decision, 2026-11-29). Dashboard shows as Overview and Tickets as Customer
+    // Support. Feedback, the Senior/PWD ID checks and the Ticket reports are Manager-only areas inside Overview,
+    // Management and Customer Support, not Modules.
     modules: [
       "Dashboard",
       "Customer Profiles",
       "Orders",
-      "Senior/PWD",
+      "Products & Stocks",
       "Payments",
       "Fulfilment",
       "Returns",
       "Tickets",
-      "Feedback",
-      "Reports",
       "Management",
     ],
   },

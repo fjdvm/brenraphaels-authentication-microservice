@@ -121,9 +121,9 @@ describe("seedPortal", () => {
     expect(stores.roles.get("CEO")?.isAdministrator).toBe(true);
     expect(stores.systems).toHaveLength(SEED_SYSTEMS.length);
     expect(stores.modules).toHaveLength(moduleCount);
-    // Admin and General Manager hold every Module's template; CEO, VP and CRMS Manager every CRMS one; Staff nine.
+    // Admin and General Manager hold every Module's template; CEO, VP and CRMS Manager every CRMS one; Staff eight.
     const crmsModules = SEED_SYSTEMS.find((system) => system.name === "CRMS")!.modules.length;
-    expect(stores.accessTemplates).toHaveLength(moduleCount * 2 + crmsModules * 3 + 9);
+    expect(stores.accessTemplates).toHaveLength(moduleCount * 2 + crmsModules * 3 + 8);
     expect(stores.authUsers).toHaveLength(1);
     expect(stores.authUsers.get(superAdmin.email)?.password).toBe(
       superAdmin.password,
@@ -155,20 +155,20 @@ describe("seedPortal", () => {
     const role = stores.roles.get("General Manager");
     expect(role).toMatchObject({ isAdministrator: false });
     expect(SEED_ROLES.slice(2, 4)).toEqual(["VP", "General Manager"]);
-    expect([...stores.accessTemplates].filter((entry) => entry.startsWith(`${role!.id}:`))).toHaveLength(33);
+    expect([...stores.accessTemplates].filter((entry) => entry.startsWith(`${role!.id}:`))).toHaveLength(31);
     const before = { roles: [...stores.roles], templates: [...stores.accessTemplates], users: [...stores.users], grants: [...stores.accessGrants] };
     await seedPortal(stores.portal, stores.auth, admin);
     expect({ roles: [...stores.roles], templates: [...stores.accessTemplates], users: [...stores.users], grants: [...stores.accessGrants] }).toEqual(before);
     expect(stores.accessTemplates.has("cashier:custom-module")).toBe(true);
   });
 
-  it("gives CREOMS Management to Admin, every Manager-level Role and VP, never to Staff, and retires Conversations", async () => {
+  it("gives CREOMS Management to Admin, every Manager-level Role and VP, never to Staff, and retires the old Modules", async () => {
     const stores = createStores();
     await seedPortal(stores.portal, stores.auth, {
       username: "2026-ADMIN-001", firstName: "Seed", lastName: "Admin", email: "seed@example.test", password: "unused",
     });
     const crms = SEED_SYSTEMS.find((system) => system.name === "CRMS")!;
-    expect(crms.modules).not.toContain("Conversations");
+    for (const retired of ["Conversations", "Senior/PWD", "Feedback", "Reports"]) expect(crms.modules).not.toContain(retired);
     const crmsId = stores.systems.get("CRMS")!;
     const moduleId = (name: string) => stores.modules.get(`${crmsId}:${name}`)!;
     const templated = (role: string, module: string) => stores.accessTemplates.has(`${stores.roles.get(role)!.id}:${moduleId(module)}`);
@@ -176,7 +176,7 @@ describe("seedPortal", () => {
     for (const role of ["Admin", "CEO", "VP", "General Manager", "CRMS Manager"]) expect(templated(role, "Management"), role).toBe(true);
     for (const module of crms.modules) expect(templated("VP", module), module).toBe(true);
     expect(templated("Staff/Employee", "Management")).toBe(false);
-    expect(templated("Staff/Employee", "Reports")).toBe(false);
+    expect(templated("Staff/Employee", "Products & Stocks")).toBe(true);
     const admin = stores.users.get("2026-ADMIN-001")!;
     expect(stores.accessGrants.has(`${admin.id}:${moduleId("Management")}`)).toBe(true);
   });
@@ -311,10 +311,10 @@ describe("seedPortal", () => {
     expect(crms.description).not.toMatch(/campaign|marketing/i);
   });
 
-  it("keeps the other CRMS Modules, in order", () => {
+  it("seeds the CRMS Modules as the CREOMS sidebar groups them, in order", () => {
     expect(SEED_SYSTEMS.find((system) => system.name === "CRMS")!.modules).toEqual([
-      "Dashboard", "Customer Profiles", "Orders", "Senior/PWD", "Payments",
-      "Fulfilment", "Returns", "Tickets", "Feedback", "Reports", "Management",
+      "Dashboard", "Customer Profiles", "Orders", "Products & Stocks", "Payments",
+      "Fulfilment", "Returns", "Tickets", "Management",
     ]);
   });
 
@@ -329,25 +329,5 @@ describe("seedPortal", () => {
     const crms = SEED_SYSTEMS.find((system) => system.name === "CRMS");
 
     expect(crms?.modules).toContain("Tickets");
-  });
-
-  it("seeds every CRMS Module the CREOMS sidebar shows, including Feedback", () => {
-    const crms = SEED_SYSTEMS.find((system) => system.name === "CRMS");
-
-    expect(crms?.modules).toEqual(
-      expect.arrayContaining([
-        "Dashboard",
-        "Customer Profiles",
-        "Orders",
-        "Senior/PWD",
-        "Payments",
-        "Fulfilment",
-        "Returns",
-        "Tickets",
-        "Feedback",
-        "Reports",
-        "Management",
-      ]),
-    );
   });
 });
