@@ -35,14 +35,17 @@ export function BrandTile({
 
 /**
  * The Figma "Logo/Lockup" for the Enterprise Suite: chef tile with "Bren Raphael's"
- * and the system name beside it. Light is for white backgrounds, Dark for purple ones.
+ * and the suite or system name beside it. Light is for white backgrounds, Dark for purple ones.
  * The text wraps rather than clipping.
  */
 export function BrandLockup({
   tone = "Light",
+  subtitle = "Enterprise Suite",
   className,
 }: {
   tone?: "Light" | "Dark";
+  /** The line under "Bren Raphael's": the suite by default, or a System's full name. */
+  subtitle?: string;
   className?: string;
 }) {
   const dark = tone === "Dark";
@@ -66,7 +69,7 @@ export function BrandLockup({
             dark ? "text-brand-lockup-subtitle-dark" : "text-brand-lockup-subtitle",
           )}
         >
-          Enterprise Suite
+          {subtitle}
         </p>
       </div>
     </div>

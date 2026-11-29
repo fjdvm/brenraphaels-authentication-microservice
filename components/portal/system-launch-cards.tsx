@@ -1,8 +1,8 @@
 import { LayoutGrid } from "lucide-react";
 
+import { BrandLockup } from "@/components/brand/brand-lockup";
 import { OpenSystemLink } from "@/components/portal/open-system-link";
 import { pluralModules, systemStyle } from "@/components/portal/system-style";
-import { SystemWordmark, systemNameFontClass, systemNameFontStyle } from "@/components/portal/system-wordmark";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FigmaIcon } from "@/components/ui/figma-icon";
@@ -37,9 +37,9 @@ export function SystemLaunchCards({ systems }: { systems: AccessibleSystem[] }) 
             className="flex h-full min-h-90 flex-col items-start gap-4 rounded-xl border border-panel-border bg-surface p-7 leading-[normal]"
             key={system.id}
           >
-            <div className="flex w-full items-center justify-between">
-              {style.wordmark ? (
-                <SystemWordmark src={style.wordmark} />
+            <div className="flex w-full items-center justify-between gap-4">
+              {style.fullName ? (
+                <BrandLockup className="min-w-0 flex-1" subtitle={style.fullName} />
               ) : (
                 <span className={cn("flex items-start rounded-xl p-3.5", style.tile)}>
                   {style.figmaIcon ? (
@@ -53,14 +53,11 @@ export function SystemLaunchCards({ systems }: { systems: AccessibleSystem[] }) 
                 {system.grantedModules} of {system.totalModules} {pluralModules(system.totalModules)}
               </Badge>
             </div>
-            <div className="flex w-full flex-col gap-1 pt-5">
-              {style.fullName ? (
-                <h2 className={cn("text-2xl leading-tight", systemNameFontClass)} style={systemNameFontStyle}>
-                  {style.fullName}
-                </h2>
-              ) : (
-                <h2 className="text-2xl font-semibold text-foreground">{uiLabel(system.name)}</h2>
-              )}
+            <div className="flex w-full flex-col gap-1 pt-2">
+              {/* The lockup shows the full name; the heading names the card for screen readers. */}
+              <h2 className={style.fullName ? "sr-only" : "text-2xl font-semibold text-foreground"}>
+                {style.fullName ?? uiLabel(system.name)}
+              </h2>
               {system.description ? <p className="line-clamp-2 text-[15px] text-on-surface-variant" title={system.description}>{system.description}</p> : null}
             </div>
             <ul aria-label={`${uiLabel(system.name)} modules`} className="flex w-full flex-wrap gap-2">
