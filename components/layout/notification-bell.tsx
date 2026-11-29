@@ -4,6 +4,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FigmaIcon } from "@/components/ui/figma-icon";
 import { cn } from "@/lib/utils/cn";
 import type { Inbox, PortalNotification } from "@/lib/notifications/notifications";
@@ -165,10 +166,12 @@ function NotificationPanel({
         </Button>
       </div>
       {inbox.notifications.length === 0 ? (
-        <div className="space-y-1 p-6 text-center text-on-surface-variant">
-          <Bell aria-hidden="true" className="mx-auto size-6 opacity-30" />
-          <p className="text-sm font-medium">{inbox.available ? "No notifications yet." : "Notifications are unavailable right now."}</p>
-        </div>
+        <EmptyState
+          bare
+          compact
+          icon={Bell}
+          title={inbox.available ? "No notifications yet." : "Notifications are unavailable right now."}
+        />
       ) : (
         <ul className="max-h-80 divide-y divide-border overflow-y-auto">
           {inbox.notifications.map((notification) => (

@@ -1,6 +1,7 @@
 import { Activity } from "lucide-react";
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { MY_LOGS_DESTINATION } from "@/lib/admin/navigation";
 import type { AuditLogEntry } from "@/lib/audit/audit-logs";
 import { formatEventTime } from "@/lib/audit/format-event-time";
@@ -25,7 +26,7 @@ export function RecentActivity({ entries, now }: { entries: AuditLogEntry[]; now
         </Link>
       </div>
       {entries.length === 0 ? (
-        <p className="text-sm text-on-surface-variant">No recent activity yet.</p>
+        <EmptyState bare compact title="No recent activity yet." />
       ) : (
         <ul className="flex flex-col gap-2.5">
           {entries.slice(0, RECENT_ACTIVITY_SHOWN).map((entry) => (

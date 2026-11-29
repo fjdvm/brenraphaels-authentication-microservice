@@ -28,6 +28,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AuditFilterOptions, AuditLogFilters } from "@/lib/audit/audit-logs";
 import { trackLoading } from "@/lib/loading-bar/store";
 import { downloadSystemLogsCsv, type ExportOutcome } from "@/lib/audit/system-logs-download";
@@ -416,10 +417,7 @@ export function SystemLogsView({
       ) : (
         <section aria-label={copy.title} className={cn(panel, "px-5 py-1")}>
           {result.entries.length === 0 ? (
-            <div className="border-b border-table-divider py-10 text-center text-sm leading-[normal]">
-              <p className="font-medium text-foreground">No events match</p>
-              <p className="mt-1 text-on-surface-variant">{copy.empty}</p>
-            </div>
+            <EmptyState bare description={copy.empty} title="No events match" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-240 text-left leading-[normal]">

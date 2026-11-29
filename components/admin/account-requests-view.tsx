@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FigmaIcon } from "@/components/ui/figma-icon";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import {
   filterRequests,
@@ -142,31 +144,23 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
         ))}
       </ul>
 
-      <div aria-label="Filter by status" className="flex gap-1" role="tablist">
-        {tabs.map((entry) => (
-          <button
-            aria-selected={tab === entry.value}
-            className={cn(
-              "rounded-lg px-3.5 py-2 text-sm font-medium leading-[normal] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              tab === entry.value ? "bg-identity-soft text-identity" : "text-on-surface-variant hover:text-foreground",
-            )}
-            key={entry.value}
-            onClick={() => setTab(entry.value)}
-            role="tab"
-            type="button"
-          >
-            {entry.label}
-            {entry.value === "all" ? "" : ` ${counts[entry.value]}`}
-          </button>
-        ))}
-      </div>
+      <StatusTabs
+        active={tab}
+        label="Filter by status"
+        onSelect={setTab}
+        tabs={tabs.map((entry) => ({
+          key: entry.value,
+          label: entry.label,
+          count: entry.value === "all" ? undefined : counts[entry.value],
+        }))}
+      />
 
       {shown.length === 0 ? (
-        <div className={cn(panel, "px-5 py-12 text-center text-sm text-on-surface-variant")}>
-          {requests.length === 0
-            ? "No account requests yet. Requests sent from HRMS will show up here."
-            : "No requests in this tab."}
-        </div>
+        requests.length === 0 ? (
+          <EmptyState description="Requests sent from HRMS will show up here." title="No account requests yet." />
+        ) : (
+          <EmptyState description="Nothing in this view. Try another tab." title="No requests in this tab." />
+        )
       ) : (
         <div className={cn(panel, "overflow-x-auto px-5 py-1")}>
           <table className="w-full min-w-190 table-fixed text-left leading-[normal]">
@@ -280,7 +274,7 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
         <section aria-label="Access requested" className="flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold text-foreground">Access requested</h3>
           {groups.length === 0 ? (
-            <p className="text-sm text-on-surface-variant">No access requested.</p>
+            <EmptyState compact title="No access requested." />
           ) : (
             groups.map((group) => (
               <div className="flex flex-col gap-2 rounded-lg border border-panel-border px-3.5 py-3" key={group.system}>
