@@ -130,7 +130,7 @@ describe("Edit user access form", () => {
     await person.click(screen.getByRole("button", { name: /save access/i }));
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
 
-    await person.click(box("CREOMS", "Dashboard"));
+    await person.click(box("CREOMS", "Overview"));
     await person.click(screen.getByRole("button", { name: /save access/i }));
 
     expect((screen.getByRole("button", { name: /saving/i }) as HTMLButtonElement).disabled).toBe(true);
@@ -166,7 +166,7 @@ describe("Edit user access form", () => {
 
     expect(box("POS", "Sales Processing").checked).toBe(true);
     expect(box("POS", "Dashboard").checked).toBe(false);
-    expect(box("CREOMS", "Dashboard").checked).toBe(false);
+    expect(box("CREOMS", "Overview").checked).toBe(false);
     expect(box("POS", "Select all")).toBeTruthy();
   });
 
@@ -176,7 +176,7 @@ describe("Edit user access form", () => {
 
     await person.click(box("CREOMS", "Select all"));
 
-    expect(box("CREOMS", "Dashboard").checked).toBe(true);
+    expect(box("CREOMS", "Overview").checked).toBe(true);
     expect(box("POS", "Dashboard").checked).toBe(false);
   });
 
@@ -211,10 +211,10 @@ describe("Edit user access form", () => {
     const person = userEvent.setup();
     renderForm({ error: "The changes were not saved. Reload the page and try again.", saved: false, fieldErrors: {} });
 
-    await person.click(box("CREOMS", "Dashboard"));
+    await person.click(box("CREOMS", "Overview"));
     await person.click(screen.getByRole("button", { name: /save access/i }));
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("The changes were not saved. Reload the page and try again."));
-    expect(box("CREOMS", "Dashboard").checked).toBe(true);
+    expect(box("CREOMS", "Overview").checked).toBe(true);
   });
 });

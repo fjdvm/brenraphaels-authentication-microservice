@@ -22,7 +22,7 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "http://localhost:3000/api/portal/callback", // ignored in production
     ],
     iconName: "users",
-    description: "Customer profiles, orders, conversations, support tickets and feedback.",
+    description: "Customer profiles, orders, support tickets and conversations, and feedback.",
     modules: [
       "Dashboard",
       "Customer Profiles",
@@ -32,7 +32,6 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "Fulfilment",
       "Returns",
       "Tickets",
-      "Conversations",
       "Feedback",
       "Reports",
       "Management",

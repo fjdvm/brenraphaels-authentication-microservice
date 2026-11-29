@@ -1,3 +1,4 @@
+import { moduleLabel } from "@/lib/utils/ui-label";
 import { z } from "zod";
 
 import { MANAGEMENT_REFUSAL } from "./management-module";
@@ -12,7 +13,7 @@ export type AccessStore = {
   roleExists(roleId: string): Promise<boolean>;
   /** How many of the given Module ids exist. */
   countModules(moduleIds: string[]): Promise<number>;
-  /** Whether the selection gives the Management Module to a Role other than Manager or CEO. */
+  /** Whether the selection gives the Management Module to a Role that may not hold it. */
   managementBlocked(roleId: string, moduleIds: string[]): Promise<boolean>;
   /**
    * One transaction: set the Role, revoke active grants missing from `moduleIds`
@@ -56,7 +57,7 @@ const updateAccessSchema = z.object({
 
 const moduleList = (modules: ModuleRef[]) =>
   modules
-    .map((module) => `${module.system} ${module.name}`)
+    .map((module) => `${module.system} ${moduleLabel(module.system, module.name)}`)
     .sort()
     .join(", ");
 

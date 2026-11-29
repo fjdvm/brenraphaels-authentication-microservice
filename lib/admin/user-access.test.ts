@@ -83,12 +83,12 @@ describe("updateUserAccess", () => {
     expect(world.grants.find((grant) => grant.moduleId === "m2")?.grantedBy).toBe("admin-1");
   });
 
-  it("refuses the Management Module for a Role that is not Manager or CEO, and grants nothing", async () => {
+  it("refuses the Management Module for a Role that may not hold it, and grants nothing", async () => {
     const world = createWorld();
 
     const result = await save(world, { moduleIds: ["m1", "m4"] });
 
-    expect(result).toMatchObject({ ok: false, fieldErrors: { moduleIds: expect.stringContaining("Manager or the CEO") } });
+    expect(result).toMatchObject({ ok: false, fieldErrors: { moduleIds: expect.stringContaining("Manager-level Role or an Admin") } });
     expect(world.active()).toEqual(["m1"]);
   });
 

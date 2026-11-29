@@ -10,7 +10,7 @@ import {
   type SelectableSystem,
 } from "@/lib/admin/module-selection";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, sortModules, uiLabel } from "@/lib/utils/ui-label";
 
 type ModuleAccessMatrixProps = {
   systems: SelectableSystem[];
@@ -59,7 +59,7 @@ export function ModuleAccessMatrix({ systems, selected, setSelected, density = "
               </label>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-2.5 px-3.5 pt-3 pb-3.5">
-              {system.modules.map((module) => (
+              {sortModules(system.name, system.modules).map((module) => (
                 <label
                   className={cn(
                     "flex items-start gap-2.5 text-sm leading-[normal] text-nav-foreground has-checked:text-foreground",
@@ -73,7 +73,7 @@ export function ModuleAccessMatrix({ systems, selected, setSelected, density = "
                     onChange={() => setSelected((current) => toggleModule(current, module.id))}
                     value={module.id}
                   />
-                  {module.name}
+                  {moduleLabel(system.name, module.name)}
                 </label>
               ))}
             </div>

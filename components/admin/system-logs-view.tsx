@@ -39,7 +39,7 @@ import {
 } from "@/lib/audit/system-logs-query";
 import { formatEventTime } from "@/lib/audit/format-event-time";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
 const OUTCOME_BADGE = {
   SUCCESS: { label: "Success", variant: "success" },
@@ -385,7 +385,7 @@ export function SystemLogsView({
               <option value="">All modules</option>
               {moduleOptions.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.value}
+                  {m.systems.length === 1 ? moduleLabel(m.systems[0], m.value) : filters.source ? moduleLabel(filters.source, m.value) : m.value}
                 </option>
               ))}
             </FilterSelect>

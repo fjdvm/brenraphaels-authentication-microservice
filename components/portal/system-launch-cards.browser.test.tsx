@@ -51,6 +51,13 @@ describe("SystemLaunchCards", () => {
     expect(screen.getByText("2 of 7 modules")).toBeTruthy();
   });
 
+  it("shows CREOMS Dashboard as Overview and Tickets as Customer Support", () => {
+    render(<SystemLaunchCards systems={[{ ...pos, id: "crms", name: "CRMS", grantedModuleNames: ["Dashboard", "Orders", "Tickets"] }]} />);
+
+    const modules = screen.getByRole("list", { name: "CREOMS modules" });
+    expect(within(modules).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Overview", "Orders", "Customer Support"]);
+  });
+
   it("lays out at most two columns, and a single column for a single card", () => {
     const { container, rerender } = render(<SystemLaunchCards systems={[ims, pos]} />);
     const list = () => container.querySelector("ul")!;

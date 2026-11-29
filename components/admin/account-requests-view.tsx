@@ -22,7 +22,7 @@ import {
   type RequestTab,
 } from "@/lib/admin/account-requests";
 import { cn } from "@/lib/utils/cn";
-import { uiLabel } from "@/lib/utils/ui-label";
+import { moduleLabel, sortModules, uiLabel } from "@/lib/utils/ui-label";
 
 type Props = {
   heading: ReactNode;
@@ -287,11 +287,11 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
                   {group.requested} of {group.total} modules
                 </p>
                 <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-                  {group.modules.map((module) => (
+                  {sortModules(group.system, group.modules).map((module) => (
                     <li key={module.name}>
                       <label className={cn("flex items-center gap-2 text-sm", !module.requested && "text-placeholder")}>
                         <Checkbox checked={module.requested} disabled readOnly />
-                        {module.name}
+                        {moduleLabel(group.system, module.name)}
                       </label>
                     </li>
                   ))}

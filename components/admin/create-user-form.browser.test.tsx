@@ -44,7 +44,7 @@ describe("Create user form", () => {
 
     expect(systemGroup("POS").getByRole("checkbox", { name: "Dashboard" })).toBeTruthy();
     expect(systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" })).toBeTruthy();
-    expect(systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" })).toBeTruthy();
+    expect(systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" })).toBeTruthy();
     expect(systemGroup("POS").getByRole("checkbox", { name: "Select all" })).toBeTruthy();
   });
 
@@ -64,7 +64,7 @@ describe("Create user form", () => {
 
     expect((systemGroup("POS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(true);
     expect((systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" }) as HTMLInputElement).checked).toBe(true);
-    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(false);
+    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" }) as HTMLInputElement).checked).toBe(false);
   });
 
   it("pre-checks the Role's AccessTemplate and keeps every box editable", async () => {
@@ -78,10 +78,10 @@ describe("Create user form", () => {
     expect((systemGroup("POS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(false);
 
     await user.click(sales);
-    await user.click(systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" }));
+    await user.click(systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" }));
 
     expect(sales.checked).toBe(false);
-    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(true);
+    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("pre-checks every System for General Manager and lets the Administrator untick a Module", async () => {
@@ -91,7 +91,7 @@ describe("Create user form", () => {
     const sales = systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" }) as HTMLInputElement;
     expect(sales.checked).toBe(true);
     expect((systemGroup("POS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(true);
-    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(true);
+    expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" }) as HTMLInputElement).checked).toBe(true);
     await user.click(sales);
     expect(sales.checked).toBe(false);
   });
@@ -214,7 +214,7 @@ describe("Create user form", () => {
       const user = userEvent.setup();
       const action = open();
       expect(screen.getByText(/matches the request/)).toBeTruthy();
-      await user.click(systemGroup("CREOMS").getByRole("checkbox", { name: "Dashboard" }));
+      await user.click(systemGroup("CREOMS").getByRole("checkbox", { name: "Overview" }));
       expect(screen.getByText(/differs from the request/)).toBeTruthy();
       await user.click(screen.getByRole("button", { name: /Create user/ }));
       await waitFor(() => expect(action).toHaveBeenCalled());

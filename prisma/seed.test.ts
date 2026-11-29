@@ -121,7 +121,9 @@ describe("seedPortal", () => {
     expect(stores.roles.get("CEO")?.isAdministrator).toBe(true);
     expect(stores.systems).toHaveLength(SEED_SYSTEMS.length);
     expect(stores.modules).toHaveLength(moduleCount);
-    expect(stores.accessTemplates).toHaveLength(moduleCount * 2 + 10 * 2 + 11);
+    // Admin and General Manager hold every Module's template; CEO, VP and CRMS Manager every CRMS one; Staff nine.
+    const crmsModules = SEED_SYSTEMS.find((system) => system.name === "CRMS")!.modules.length;
+    expect(stores.accessTemplates).toHaveLength(moduleCount * 2 + crmsModules * 3 + 9);
     expect(stores.authUsers).toHaveLength(1);
     expect(stores.authUsers.get(superAdmin.email)?.password).toBe(
       superAdmin.password,
@@ -132,12 +134,12 @@ describe("seedPortal", () => {
       roleName: "Admin",
       mustChangePassword: false,
     });
-    // Every Module but Management, which only a Manager or the CEO may hold.
-    expect(stores.accessGrants).toHaveLength(moduleCount - 1);
+    // Every Module, Management included: Admin acts as a Manager in CREOMS.
+    expect(stores.accessGrants).toHaveLength(moduleCount);
     const management = stores.modules.get("system-3:Management") ?? [...stores.modules.entries()].find(([key]) => key.endsWith(":Management"))?.[1];
     expect(management).toBeTruthy();
-    expect([...stores.accessGrants].some((grant) => grant.endsWith(`:${management}`))).toBe(false);
-    expect([...stores.accessTemplates].filter((entry) => entry.endsWith(`:${management}`))).toHaveLength(2);
+    expect([...stores.accessGrants].some((grant) => grant.endsWith(`:${management}`))).toBe(true);
+    expect([...stores.accessTemplates].filter((entry) => entry.endsWith(`:${management}`))).toHaveLength(5);
     expect(stores.sequences.get(2026)).toBe(1);
   });
 
@@ -158,6 +160,25 @@ describe("seedPortal", () => {
     await seedPortal(stores.portal, stores.auth, admin);
     expect({ roles: [...stores.roles], templates: [...stores.accessTemplates], users: [...stores.users], grants: [...stores.accessGrants] }).toEqual(before);
     expect(stores.accessTemplates.has("cashier:custom-module")).toBe(true);
+  });
+
+  it("gives CREOMS Management to Admin, every Manager-level Role and VP, never to Staff, and retires Conversations", async () => {
+    const stores = createStores();
+    await seedPortal(stores.portal, stores.auth, {
+      username: "2026-ADMIN-001", firstName: "Seed", lastName: "Admin", email: "seed@example.test", password: "unused",
+    });
+    const crms = SEED_SYSTEMS.find((system) => system.name === "CRMS")!;
+    expect(crms.modules).not.toContain("Conversations");
+    const crmsId = stores.systems.get("CRMS")!;
+    const moduleId = (name: string) => stores.modules.get(`${crmsId}:${name}`)!;
+    const templated = (role: string, module: string) => stores.accessTemplates.has(`${stores.roles.get(role)!.id}:${moduleId(module)}`);
+
+    for (const role of ["Admin", "CEO", "VP", "General Manager", "CRMS Manager"]) expect(templated(role, "Management"), role).toBe(true);
+    for (const module of crms.modules) expect(templated("VP", module), module).toBe(true);
+    expect(templated("Staff/Employee", "Management")).toBe(false);
+    expect(templated("Staff/Employee", "Reports")).toBe(false);
+    const admin = stores.users.get("2026-ADMIN-001")!;
+    expect(stores.accessGrants.has(`${admin.id}:${moduleId("Management")}`)).toBe(true);
   });
 
   it("registers IMS's seven sidebar Modules and exact production and HTTPS dev callbacks", () => {
@@ -293,7 +314,7 @@ describe("seedPortal", () => {
   it("keeps the other CRMS Modules, in order", () => {
     expect(SEED_SYSTEMS.find((system) => system.name === "CRMS")!.modules).toEqual([
       "Dashboard", "Customer Profiles", "Orders", "Senior/PWD", "Payments",
-      "Fulfilment", "Returns", "Tickets", "Conversations", "Feedback", "Reports", "Management",
+      "Fulfilment", "Returns", "Tickets", "Feedback", "Reports", "Management",
     ]);
   });
 
@@ -323,7 +344,6 @@ describe("seedPortal", () => {
         "Fulfilment",
         "Returns",
         "Tickets",
-        "Conversations",
         "Feedback",
         "Reports",
         "Management",

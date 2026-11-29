@@ -19,5 +19,9 @@ describe("role authority", () => {
     expect(canReadShopSettings("CRMS Manager")).toBe(true);
     expect(canWrite("CRMS Manager")).toBe(false);
     expect(canReadShopSettings("Cashier")).toBe(false);
+    for (const role of ["General Manager", "VP", "Vice President"]) {
+      expect(canReadShopSettings(role)).toBe(true);
+      expect(canWrite(role)).toBe(false);
+    }
   });
 });
