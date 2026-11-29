@@ -1,8 +1,9 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import type { Transporter } from "nodemailer";
 
 import type { CredentialsMailer } from "@/lib/admin/user-provisioning";
 
 import { emailPanel, emailParagraph, emailStrong, renderEmailLayout } from "./brand-email";
+import { createSmtpTransport } from "./smtp-transport";
 
 type CredentialsMessage = Parameters<CredentialsMailer["sendCredentials"]>[0];
 
@@ -73,10 +74,10 @@ export function createCredentialsMailer(options: {
 
 /** SMTP-backed mailer. Throws when the email configuration is incomplete, so the caller never claims delivery. */
 export function createSmtpCredentialsMailer(): CredentialsMailer {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM, NEXT_PUBLIC_APP_URL } =
-    process.env;
+  const smtp = createSmtpTransport();
+  const { NEXT_PUBLIC_APP_URL } = process.env;
 
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD || !EMAIL_FROM || !NEXT_PUBLIC_APP_URL) {
+  if (!smtp || !NEXT_PUBLIC_APP_URL) {
     return {
       async sendCredentials() {
         throw new Error("Email is not configured (SMTP_HOST, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM).");
@@ -84,19 +85,9 @@ export function createSmtpCredentialsMailer(): CredentialsMailer {
     };
   }
 
-  const port = Number(SMTP_PORT ?? 587);
-
   return createCredentialsMailer({
-    transport: nodemailer.createTransport({
-      host: SMTP_HOST,
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 30_000,
-      port,
-      secure: port === 465,
-      auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
-    }),
-    from: EMAIL_FROM,
+    transport: smtp.transport,
+    from: smtp.from,
     loginUrl: new URL("/login", NEXT_PUBLIC_APP_URL).toString(),
   });
 }
