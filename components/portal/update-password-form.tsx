@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition, type FormEvent } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { updatePasswordAction } from "@/actions/account";
@@ -9,6 +9,7 @@ import { FigmaIcon } from "@/components/ui/figma-icon";
 import { PASSWORD_REQUIREMENTS } from "@/lib/portal/password-requirements";
 import { cn } from "@/lib/utils/cn";
 import { MIN_PASSWORD_LENGTH } from "@/lib/validations/auth";
+import { useReportLoading, useTrackedTransition } from "@/hooks/use-loading-bar";
 
 /** `saves` counts saved passwords; each one starts the form again with empty fields. */
 type State = FormState & { saves: number };
@@ -112,7 +113,8 @@ export function UpdatePasswordForm() {
 
     return { ...result, saves: previous.saves + (result.message ? 1 : 0) };
   }, initialState);
-  const [isSubmitting, startSubmit] = useTransition();
+  useReportLoading(isActionPending);
+  const [isSubmitting, startSubmit] = useTrackedTransition();
 
   // Submitted by hand, not as the form's action: React empties a form after its action runs,
   // even when the server refused, and a refused password change must keep what was typed.

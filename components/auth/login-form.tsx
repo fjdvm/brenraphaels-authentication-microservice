@@ -23,6 +23,7 @@ import {
   authLinkClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
 
@@ -34,6 +35,7 @@ export function LoginForm({
   ...returnRequest
 }: { passwordWasReset: boolean } & ReturnRequestProps) {
   const [state, formAction, isPending] = useActionState(loginAction, initialState);
+  useReportLoading(isPending);
   const [username, setUsername] = useState("");
 
   return (

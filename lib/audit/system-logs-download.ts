@@ -1,4 +1,5 @@
 import type { AuditLogFilters } from "./audit-logs";
+import { trackedFetch } from "@/lib/loading-bar/store";
 
 export type ExportOutcome = { status: "ok" } | { status: "too_large" } | { status: "error" };
 
@@ -33,7 +34,7 @@ export async function downloadSystemLogsCsv(query: AuditLogFilters): Promise<Exp
   }
 
   try {
-    const response = await fetch(`${EXPORT_PATH}?${params}`, { cache: "no-store" });
+    const response = await trackedFetch(`${EXPORT_PATH}?${params}`, { cache: "no-store" });
 
     if (response.status === 413) return { status: "too_large" };
     if (!response.ok) return { status: "error" };

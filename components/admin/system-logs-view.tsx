@@ -29,6 +29,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AuditFilterOptions, AuditLogFilters } from "@/lib/audit/audit-logs";
+import { trackLoading } from "@/lib/loading-bar/store";
 import { downloadSystemLogsCsv, type ExportOutcome } from "@/lib/audit/system-logs-download";
 import { EXPORT_TOO_LARGE_MESSAGE } from "@/lib/audit/system-logs-export";
 import {
@@ -192,7 +193,7 @@ export function SystemLogsView({
 
     let loaded: SystemLogsResult;
     try {
-      loaded = await load(toQuery(next, target.cursors[target.index]));
+      loaded = await trackLoading(load(toQuery(next, target.cursors[target.index])));
     } catch {
       loaded = { status: "error" };
     }

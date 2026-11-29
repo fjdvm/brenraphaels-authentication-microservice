@@ -15,12 +15,14 @@ import {
   authFormClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
 
 // Figma has no Change password frame; it follows the Log in frame.
 export function ChangePasswordForm(returnRequest: ReturnRequestProps) {
   const [state, formAction, isPending] = useActionState(changePasswordAction, initialState);
+  useReportLoading(isPending);
 
   return (
     <form action={formAction} className={authFormClass}>

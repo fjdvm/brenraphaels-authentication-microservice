@@ -1,12 +1,13 @@
 "use client";
 
 import { Mail } from "lucide-react";
-import { useTransition } from "react";
+
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { ResendOutcome } from "@/lib/admin/user-form-state";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 type ResendCredentialsButtonProps = {
   username: string;
@@ -14,7 +15,7 @@ type ResendCredentialsButtonProps = {
 };
 
 export function ResendCredentialsButton({ username, action }: ResendCredentialsButtonProps) {
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startTransition] = useTrackedTransition();
 
   function resend() {
     if (!window.confirm(`Issue a new Temporary password to ${username}? Their current password will stop working.`)) {

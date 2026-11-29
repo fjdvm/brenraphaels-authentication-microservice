@@ -1,6 +1,7 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 /** What a Server Action reports back: no error means the server did it. */
 export type UpdateOutcome = { error: string | null };
@@ -16,7 +17,7 @@ const UNEXPECTED_FAILURE = "Something went wrong. Nothing was changed; try again
  */
 export function useOptimisticUpdate<State, Change>(state: State, apply: (current: State, change: Change) => State) {
   const [value, applyOptimistically] = useOptimistic(state, apply);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   const [refusal, setRefusal] = useState<{ change: Change; reason: string } | null>(null);
 
   function run(change: Change, perform: () => Promise<UpdateOutcome>) {

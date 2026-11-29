@@ -16,6 +16,7 @@ import {
   authLinkClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
 
@@ -28,6 +29,7 @@ type ResetPasswordFormProps = {
 // Figma has no frame for the reset link's destination; it follows Forgot password.
 export function ResetPasswordForm({ token, email, signature }: ResetPasswordFormProps) {
   const [state, formAction, isPending] = useActionState(resetPasswordAction, initialState);
+  useReportLoading(isPending);
 
   return (
     <form action={formAction} className={authFormClass}>

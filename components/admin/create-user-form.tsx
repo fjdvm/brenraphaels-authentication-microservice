@@ -17,6 +17,7 @@ import {
 import type { RoleOption } from "@/lib/admin/user-form-options";
 import { cn } from "@/lib/utils/cn";
 import { uiLabel } from "@/lib/utils/ui-label";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 type CreateUserFormProps = {
   action: (previous: CreateUserFormState, formData: FormData) => Promise<CreateUserFormState>;
@@ -78,6 +79,7 @@ export function CreateUserForm({ action, roles, systems, request }: CreateUserFo
     if (result.error) toast.error(result.error);
     return result;
   }, initialCreateUserFormState);
+  useReportLoading(isPending);
   // An earlier result is not shown while the next submission is waiting on the server.
   const state = isPending ? initialCreateUserFormState : settled;
   // Controlled, so a failed submission never wipes what the Administrator entered.

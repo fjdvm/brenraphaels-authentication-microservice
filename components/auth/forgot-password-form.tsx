@@ -16,11 +16,13 @@ import {
   authFormClass,
   authInputClass,
 } from "./auth-card";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
 
 export function ForgotPasswordForm() {
   const [state, formAction, isPending] = useActionState(forgotPasswordAction, initialState);
+  useReportLoading(isPending);
   // Kept in state so the sent screen can name the address after the form action resets the form.
   const [email, setEmail] = useState("");
 

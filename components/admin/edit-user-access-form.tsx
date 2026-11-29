@@ -15,6 +15,7 @@ import {
   type EditUserAccessFormState,
 } from "@/lib/admin/user-access-form-state";
 import { uiLabel } from "@/lib/utils/ui-label";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 type EditUserAccessFormProps = {
   action: (previous: EditUserAccessFormState, formData: FormData) => Promise<EditUserAccessFormState>;
@@ -49,6 +50,7 @@ export function EditUserAccessForm({ action, user, roles, systems }: EditUserAcc
     }
     return result;
   }, initialEditUserAccessFormState);
+  useReportLoading(isPending);
   // An earlier result is not shown while the next save is waiting on the server.
   const state = isPending ? initialEditUserAccessFormState : settled;
   const [roleId, setRoleId] = useState(user.roleId);
