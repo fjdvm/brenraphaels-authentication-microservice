@@ -96,6 +96,18 @@ describe("Create user form", () => {
     expect(sales.checked).toBe(false);
   });
 
+  it("drops numbers typed or pasted into the name fields", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText("First name"), "Ju4n");
+    await user.click(screen.getByLabelText("Last name"));
+    await user.paste("Dela 2 Cruz9");
+
+    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("Jun");
+    expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe("Dela  Cruz");
+  });
+
   it("submits the entered details and the final Module selection", async () => {
     const user = userEvent.setup();
     const action = renderForm();
@@ -151,7 +163,8 @@ describe("Create user form", () => {
 
     await user.click(screen.getByRole("button", { name: /create user/i }));
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Check the highlighted fields and try again."));
-    await user.click(screen.getByRole("button", { name: /create user/i }));
+    // The toast fires inside the action, a moment before the button leaves "Creating…".
+    await user.click(await screen.findByRole("button", { name: /create user/i }));
 
     expect((screen.getByRole("button", { name: /creating/i }) as HTMLButtonElement).disabled).toBe(true);
     expect(toast.error).toHaveBeenCalledTimes(1);

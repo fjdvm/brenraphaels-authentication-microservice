@@ -155,6 +155,11 @@ describe("seedPortal", () => {
     const role = stores.roles.get("General Manager");
     expect(role).toMatchObject({ isAdministrator: false });
     expect(SEED_ROLES.slice(2, 4)).toEqual(["VP", "General Manager"]);
+    for (const name of ["QA Officer", "Head Cook"]) {
+      const kitchenRole = stores.roles.get(name);
+      expect(kitchenRole).toMatchObject({ isAdministrator: false });
+      expect([...stores.accessTemplates].some((entry) => entry.startsWith(`${kitchenRole!.id}:`))).toBe(false);
+    }
     expect([...stores.accessTemplates].filter((entry) => entry.startsWith(`${role!.id}:`))).toHaveLength(31);
     const before = { roles: [...stores.roles], templates: [...stores.accessTemplates], users: [...stores.users], grants: [...stores.accessGrants] };
     await seedPortal(stores.portal, stores.auth, admin);

@@ -26,7 +26,6 @@ export async function RecentActivity() {
         <h2 className="flex-1 text-base font-semibold text-foreground" id="recent-activity-title">
           Recent activity
         </h2>
-        <p className="text-xs whitespace-nowrap text-on-surface-variant">Only you and Admins can see this.</p>
         <Link className="text-[13px] font-semibold whitespace-nowrap text-identity" href={MY_LOGS_DESTINATION.href}>
           View all
         </Link>
