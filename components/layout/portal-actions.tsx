@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2, LogOut } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { logoutAction } from "@/actions/auth";
@@ -9,11 +9,13 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
+import { useReportLoading, useTrackedTransition } from "@/hooks/use-loading-bar";
 
 export { NotificationBell as NotificationButton };
 
 function LogoutSubmitButton() {
   const { pending } = useFormStatus();
+  useReportLoading(pending);
 
   return (
     <Button aria-busy={pending} disabled={pending} size="cta" type="submit" variant="identity">
@@ -37,7 +39,7 @@ type LogoutButtonProps = {
 
 export function LogoutButton({ layout, description }: LogoutButtonProps) {
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
-  const [isLoggingOut, startLogout] = useTransition();
+  const [isLoggingOut, startLogout] = useTrackedTransition();
 
   return (
     // Signing out in flight keeps the dialog open until the redirect.

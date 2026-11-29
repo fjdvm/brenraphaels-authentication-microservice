@@ -23,6 +23,7 @@ import {
 } from "@/lib/admin/account-requests";
 import { cn } from "@/lib/utils/cn";
 import { moduleLabel, sortModules, uiLabel } from "@/lib/utils/ui-label";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 type Props = {
   heading: ReactNode;
@@ -66,6 +67,7 @@ function systemsOf(request: AccountRequestRow, systems: AccessSystem[]) {
 /** Figma "Portal · Account requests" and "Portal · Account request detail". */
 export function AccountRequestsView({ heading, requests, systems, now, initialRequestId, canWrite }: Props) {
   const [busy, setBusy] = useState(false);
+  useReportLoading(busy);
   const router = useRouter();
   async function openRequest(id: string) {
     setOpenId(id);
@@ -329,6 +331,7 @@ function DeclineDialog({ onDecline, requester }: { onDecline: (input: { reason: 
   const [reason, setReason] = useState<string>(DECLINE_REASONS[0]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  useReportLoading(busy);
   const field = "w-full rounded-lg border border-panel-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
   async function submit() {
     setBusy(true);

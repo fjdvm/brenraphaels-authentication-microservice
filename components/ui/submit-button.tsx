@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
 import { Spinner } from "./spinner";
+import { useReportLoading } from "@/hooks/use-loading-bar";
 
 /** Figma primary button; also used for links styled as the primary action. */
 export const primaryButtonClass =
@@ -20,6 +21,7 @@ type SubmitButtonProps = {
 // a loading indicator.
 export function SubmitButton({ label, pendingLabel }: SubmitButtonProps) {
   const { pending } = useFormStatus();
+  useReportLoading(pending);
 
   return (
     <button

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Fraunces, Geist_Mono, Inter } from "next/font/google";
 import { PageSkeleton } from "@/components/layout/shell-skeleton";
+import { TopLoadingBar } from "@/components/loading-bar/top-loading-bar";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <TopLoadingBar />
         <Toaster />
         <Suspense fallback={<PageSkeleton />}>
           {children}
