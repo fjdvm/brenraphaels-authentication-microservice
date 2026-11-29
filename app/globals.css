@@ -71,7 +71,7 @@
   --dialog-divider: #f0f0f2;
   --callout: #f7f5fa;
   --callout-foreground: #5a5368;
-  /* Figma "Portal UI/UX" auth screens and loading card */
+  /* Figma "Portal UI/UX" auth screens */
   --brand-lockup-title: #2a0f3f;
   --brand-lockup-subtitle: #7a5899;
   --brand-lockup-subtitle-dark: #cdb8e6;
@@ -91,9 +91,6 @@
   --placeholder: #a1a1aa;
   --success: #16a34a;
   --success-soft: #f0fdf4;
-  --loader-border: #ece6f2;
-  --loader-track: #f1ebf8;
-  --loader-overlay: rgb(250 247 252 / 0.55);
   /* Figma "Portal UI/UX" dialogs and the Module access cards */
   --danger-soft: #fee2e2;
   --checkbox: #7c3aed;
@@ -188,9 +185,6 @@
   --color-placeholder: var(--placeholder);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
-  --color-loader-border: var(--loader-border);
-  --color-loader-track: var(--loader-track);
-  --color-loader-overlay: var(--loader-overlay);
   --color-danger-soft: var(--danger-soft);
   --color-checkbox: var(--checkbox);
   --color-checkbox-border: var(--checkbox-border);
@@ -204,18 +198,6 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-}
-
-/* LoadingCard: hidden (and out of the accessibility tree) until its delay passes. */
-@keyframes loading-card-in {
-  from {
-    opacity: 0;
-    visibility: hidden;
-  }
-  to {
-    opacity: 1;
-    visibility: visible;
-  }
 }
 
 body {

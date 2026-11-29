@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,28 +30,27 @@ async function submitCredentials() {
   await user.click(screen.getByRole("button", { name: /log in/i }));
 }
 
-describe("LoginForm signing-in card", () => {
-  it("shows the Signing you in card while credentials are checked", async () => {
+describe("LoginForm while signing in", () => {
+  it("shows Logging in… on the button and no loading card while credentials are checked", async () => {
     holdSignIn();
     render(<LoginForm passwordWasReset={false} />);
-    expect(screen.queryByRole("status", { name: /signing you in/i })).toBeNull();
 
     await submitCredentials();
 
-    const card = await screen.findByRole("status", { name: /signing you in/i });
-    expect(card.textContent).toContain("Checking your access to each system");
+    await screen.findByRole("button", { name: /logging in/i });
+    expect(screen.queryByText(/signing you in/i)).toBeNull();
+    expect(screen.queryByText("Checking your access to each system")).toBeNull();
   });
 
-  it("clears the card and shows the error when sign-in is refused", async () => {
+  it("shows the error when sign-in is refused", async () => {
     holdSignIn();
     render(<LoginForm passwordWasReset={false} />);
     await submitCredentials();
-    await screen.findByRole("status", { name: /signing you in/i });
+    await screen.findByRole("button", { name: /logging in/i });
 
     await act(async () => settleSignIn({ error: "Invalid credentials" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe("Invalid credentials");
-    await waitFor(() => expect(screen.queryByRole("status", { name: /signing you in/i })).toBeNull());
   });
 
   it("hides the earlier error while the next attempt is being checked", async () => {
@@ -66,7 +65,7 @@ describe("LoginForm signing-in card", () => {
     await user.type(screen.getByLabelText("Password"), "another-password");
     await user.click(screen.getByRole("button", { name: /log in/i }));
 
-    await screen.findByRole("status", { name: /signing you in/i });
+    await screen.findByRole("button", { name: /logging in/i });
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
