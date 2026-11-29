@@ -2,15 +2,9 @@ import nodemailer, { type Transporter } from "nodemailer";
 
 import type { CredentialsMailer } from "@/lib/admin/user-provisioning";
 
-type CredentialsMessage = Parameters<CredentialsMailer["sendCredentials"]>[0];
+import { emailPanel, emailParagraph, emailStrong, renderEmailLayout } from "./brand-email";
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+type CredentialsMessage = Parameters<CredentialsMailer["sendCredentials"]>[0];
 
 /** The message a new User receives: their Username, Temporary password and where to sign in. */
 export function buildCredentialsEmail(message: CredentialsMessage, loginUrl: string) {
@@ -19,6 +13,9 @@ export function buildCredentialsEmail(message: CredentialsMessage, loginUrl: str
     kind === "resend"
       ? "New sign-in details have been issued for your Bren Raphael's portal account. Your previous password no longer works."
       : "An account has been created for you on the Bren Raphael's portal.";
+  const usernameNote = "Sign in with your Username (not your email address).";
+  const passwordNote =
+    "You will be asked to choose a new password straight after you sign in. The temporary password stops working once you have.";
 
   const text = [
     `Hello ${firstName},`,
@@ -29,15 +26,26 @@ export function buildCredentialsEmail(message: CredentialsMessage, loginUrl: str
     `Temporary password: ${temporaryPassword}`,
     "",
     `Sign in at ${loginUrl} with your Username (not your email address).`,
-    "You will be asked to choose a new password straight after you sign in. The temporary password stops working once you have.",
+    passwordNote,
   ].join("\n");
 
-  const html = `<p>Hello ${escapeHtml(firstName)},</p>
-<p>${escapeHtml(intro)}</p>
-<p>Username: <strong>${escapeHtml(username)}</strong><br>
-Temporary password: <strong>${escapeHtml(temporaryPassword)}</strong></p>
-<p><a href="${escapeHtml(loginUrl)}">Sign in</a> with your Username (not your email address).
-You will be asked to choose a new password straight after you sign in. The temporary password stops working once you have.</p>`;
+  const html = renderEmailLayout({
+    preheader: intro,
+    eyebrow: "Portal",
+    headline: kind === "resend" ? "New sign-in details" : "Your sign-in details",
+    subtitle: "Your Bren Raphael's portal account is ready to use.",
+    greeting: `Hello ${firstName},`,
+    content: [
+      emailParagraph(intro),
+      emailPanel("Your sign-in details", [
+        `Username: ${emailStrong(username)}`,
+        `Temporary password: ${emailStrong(temporaryPassword)}`,
+      ]),
+      emailParagraph(usernameNote),
+    ].join("\n"),
+    button: { label: "Sign in", href: loginUrl },
+    helpText: passwordNote,
+  });
 
   const subject =
     kind === "resend"
