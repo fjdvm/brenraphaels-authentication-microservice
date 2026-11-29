@@ -3,11 +3,9 @@
 import { IdCard } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { useFormStatus } from "react-dom";
 
 import { loginAction, type FormState } from "@/actions/auth";
 import { Checkbox } from "@/components/ui/checkbox";
-import { LoadingCard } from "@/components/ui/loading-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils/cn";
 
@@ -84,16 +82,6 @@ export function LoginForm({
         {state.error && !isPending ? <FormAlert tone="error">{state.error}</FormAlert> : null}
         <SubmitButton label="Log in" pendingLabel="Logging in…" />
       </div>
-      <SigningInCard />
     </form>
   );
-}
-
-/** Figma "Loading (signing in)": shown while the credentials are being checked. */
-function SigningInCard() {
-  const { pending } = useFormStatus();
-
-  return pending ? (
-    <LoadingCard title="Signing you in…" subtitle="Checking your access to each system" />
-  ) : null;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
 
@@ -86,48 +86,18 @@ describe("SystemLaunchCards", () => {
 });
 
 describe("Opening a System", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {}))));
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-  });
+  afterEach(cleanup);
 
-  // jsdom can't navigate; stop the browser leaving so the card can be inspected.
-  const clickOpen = (name: string, init?: MouseEventInit) => {
-    const link = screen.getByRole("link", { name });
-    link.addEventListener("click", (event) => event.preventDefault(), { once: true });
-    fireEvent.click(link, init);
-  };
-
-  it("shows the Opening card for that System while the browser leaves for it", () => {
+  it("opens the System in a new tab and shows no loading card", () => {
     render(<SystemLaunchCards systems={[ims, pos]} />);
-    expect(screen.queryByRole("status")).toBeNull();
+    const link = screen.getByRole("link", { name: "Open POS" });
+    expect(link.getAttribute("target")).toBe("_blank");
 
-    clickOpen("Open POS");
-
-    const card = screen.getByRole("status", { name: "Opening POS…" });
-    expect(within(card).getByText("Handing your sign-in over securely")).toBeTruthy();
-  });
-
-  it("shows nothing when the System opens in a new tab", () => {
-    render(<SystemLaunchCards systems={[pos]} />);
-
-    clickOpen("Open POS", { ctrlKey: true });
-    clickOpen("Open POS", { metaKey: true });
+    // jsdom can't navigate; stop the browser leaving so the page can be inspected.
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    fireEvent.click(link);
 
     expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("opens the System in a new tab and clears the card once the System responds", async () => {
-    let respond!: () => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<void>((resolve) => (respond = resolve))));
-    render(<SystemLaunchCards systems={[pos]} />);
-
-    expect(screen.getByRole("link", { name: "Open POS" }).getAttribute("target")).toBe("_blank");
-    clickOpen("Open POS");
-    expect(screen.getByRole("status")).toBeTruthy();
-
-    await act(async () => respond());
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Opening POS…")).toBeNull();
   });
 });
