@@ -43,7 +43,7 @@ describe("credentials mailer", () => {
   it("uses the shared Bren Raphael's template: logo, purple hero and footer", async () => {
     const { buildCredentialsEmail } = await import("./credentials-mailer");
     const { html } = buildCredentialsEmail(
-      { to: "a@b.co", firstName: "Ana", username: "2026-AB-001", temporaryPassword: "Zz9!pass" },
+      { to: "a@b.co", firstName: "Ana", username: "2026-AB-001", temporaryPassword: "sample-temp" },
       "https://portal.example.com/login",
     );
 

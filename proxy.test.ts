@@ -34,6 +34,12 @@ describe("proxy matcher", () => {
     expect(runsProxyFor("/api/integrations/systems/extra")).toBe(true);
   });
 
+  it("lets Neon Auth's signed webhook reach the password-reset email route without a session", () => {
+    expect(runsProxyFor("/api/webhooks/neon-auth")).toBe(false);
+    expect(runsProxyFor("/api/webhooks/neon-auth/extra")).toBe(true);
+    expect(runsProxyFor("/api/webhooks/other")).toBe(true);
+  });
+
   it("keeps guarding the portal and the password-change page", () => {
     expect(runsProxyFor("/")).toBe(true);
     expect(runsProxyFor("/change-password")).toBe(true);
