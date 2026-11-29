@@ -28,9 +28,10 @@ describe("AccessSystemCards", () => {
     expect(card.getAttribute("href")).toBe("https://crms.example.com");
     expect(within(card).getByText("4 of 5 modules")).toBeTruthy();
     expect(within(card).getByText(crms.description!)).toBeTruthy();
-    expect(within(card).getByText("Open CREOMS")).toBeTruthy();
-    expect(within(card).getByText("Customer Relationship & Ecommerce Ordering Management System")).toBeTruthy();
-    expect(within(card).getByRole("img", { name: "Bren Raphael's" })).toBeTruthy();
+    expect(card.getAttribute("aria-label")).toBe("Open CREOMS");
+    expect(within(card).getByText("Open")).toBeTruthy();
+    expect(within(card).getByText("Bren Raphael's")).toBeTruthy();
+    expect(within(card).getByText("Customer Relation & Ecommerce Ordering Management System")).toBeTruthy();
   });
 
   it("falls back to the short name for a System without a logo", () => {
@@ -38,7 +39,7 @@ describe("AccessSystemCards", () => {
 
     const card = screen.getByRole("link", { name: /SCMS/ });
     expect(within(card).getByText("SCMS")).toBeTruthy();
-    expect(within(card).queryByRole("img")).toBeNull();
+    expect(within(card).queryByText("Bren Raphael's")).toBeNull();
   });
 
   it("says one module, not one modules", () => {

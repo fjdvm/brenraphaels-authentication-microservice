@@ -22,7 +22,7 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "http://localhost:3000/api/portal/callback", // ignored in production
     ],
     iconName: "users",
-    description: "Customer profiles, orders, products and stocks, support tickets and conversations, and approvals.",
+    description: "Customers, orders, stock and support.",
     // The CREOMS sidebar groups (owner's decision, 2026-11-29). Dashboard shows as Overview and Tickets as Customer
     // Support. Feedback, the Senior/PWD ID checks and the Ticket reports are Manager-only areas inside Overview,
     // Management and Customer Support, not Modules.
@@ -48,7 +48,7 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "http://localhost:3001/api/portal/callback", // ignored in production
     ],
     iconName: "contact",
-    description: "Recruitment, employee records, onboarding, training and performance.",
+    description: "People, hiring and performance.",
     modules: [
       "Dashboard",
       "Job Postings",
@@ -69,7 +69,7 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "https://localhost:3002/api/portal/callback",
     ],
     iconName: "store",
-    description: "Sales, orders, products, branches and stock at the point of sale.",
+    description: "Sales and branch stock.",
     modules: [
       "Dashboard",
       "Sales Processing",
@@ -88,7 +88,7 @@ export const SEED_SYSTEMS: SeedSystem[] = [
       "https://br-sims.vercel.app/api/portal/callback",
     ],
     iconName: "package",
-    description: "Suppliers, procurement, inventory, production and distribution.",
+    description: "Suppliers, stock and production.",
     modules: [
       "Dashboard",
       "Resources & Suppliers",
