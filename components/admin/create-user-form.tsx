@@ -69,6 +69,9 @@ const fieldClass =
   "h-auto rounded-lg border-input bg-surface px-3 py-2.5 text-sm leading-[normal] text-foreground shadow-none md:text-sm";
 const panelClass = "flex flex-col gap-3.5 rounded-xl border border-panel-border bg-surface px-5 py-4.5 leading-[normal]";
 
+/** Names never hold digits: typed or pasted numbers are dropped as they arrive. */
+const stripDigits = (value: string) => value.replace(/\d/g, "");
+
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /** Figma "Portal · Add new user": User information, System access and the action bar. */
@@ -140,7 +143,8 @@ export function CreateUserForm({ action, roles, systems, request }: CreateUserFo
                 className={fieldClass}
                 id="firstName"
                 name="firstName"
-                onChange={(event) => setFirstName(event.target.value)}
+                inputMode="text"
+                onChange={(event) => setFirstName(stripDigits(event.target.value))}
                 value={firstName}
               />
             </Field>
@@ -153,7 +157,8 @@ export function CreateUserForm({ action, roles, systems, request }: CreateUserFo
                 className={fieldClass}
                 id="lastName"
                 name="lastName"
-                onChange={(event) => setLastName(event.target.value)}
+                inputMode="text"
+                onChange={(event) => setLastName(stripDigits(event.target.value))}
                 value={lastName}
               />
             </Field>

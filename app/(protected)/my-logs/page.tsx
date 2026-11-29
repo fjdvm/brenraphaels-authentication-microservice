@@ -58,7 +58,7 @@ export default async function MyLogsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold text-foreground">Activity log</h1>
           <p className="text-sm text-on-surface-variant">
-            Everything you did in the Portal and in your systems. Only you and Admins can see this.
+            Everything you did in the Portal and in your systems.
           </p>
         </div>
       </div>

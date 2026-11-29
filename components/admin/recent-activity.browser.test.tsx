@@ -38,7 +38,7 @@ describe("RecentActivity", () => {
 
     const card = screen.getByRole("region", { name: "Your recent activity" });
     expect(within(card).getByRole("heading", { name: "Your recent activity" })).toBeTruthy();
-    expect(within(card).getByText("Only you and Admins can see this.")).toBeTruthy();
+    expect(within(card).queryByText("Only you and Admins can see this.")).toBeNull();
     expect(within(card).getByRole("link", { name: "View all" }).getAttribute("href")).toBe("/my-logs");
 
     const table = within(card).getByRole("table");

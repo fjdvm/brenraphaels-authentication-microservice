@@ -113,6 +113,8 @@ export const SEED_ROLES = [
   "POS Manager",
   "Staff/Employee",
   "Cashier",
+  "QA Officer",
+  "Head Cook",
 ] as const;
 
 /** Modules renamed since first seeded: system name -> current name -> former name. Renamed in place. */

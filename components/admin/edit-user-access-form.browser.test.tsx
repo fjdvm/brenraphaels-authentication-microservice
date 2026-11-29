@@ -150,7 +150,8 @@ describe("Edit user access form", () => {
 
     await person.click(screen.getByRole("button", { name: /save access/i }));
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("The changes were not saved."));
-    await person.click(screen.getByRole("button", { name: /save access/i }));
+    // The toast fires inside the action, a moment before the button leaves "Saving…".
+    await person.click(await screen.findByRole("button", { name: /save access/i }));
 
     expect(screen.getByRole("button", { name: /saving/i })).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
