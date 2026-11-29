@@ -37,6 +37,21 @@ describe("credentials mailer", () => {
     expect(message.text).toContain("choose a new password");
     expect(message.html).toContain("Ab3!xyz&amp;Qk7#mnPz");
     expect(message.html).toContain("Juan &lt;b&gt;");
+    expect(message.html).toContain('href="https://portal.example.com/login"');
+  });
+
+  it("uses the shared Bren Raphael's template: logo, purple hero and footer", async () => {
+    const { buildCredentialsEmail } = await import("./credentials-mailer");
+    const { html } = buildCredentialsEmail(
+      { to: "a@b.co", firstName: "Ana", username: "2026-AB-001", temporaryPassword: "Zz9!pass" },
+      "https://portal.example.com/login",
+    );
+
+    expect(html).toMatch(/src="https:\/\/[^"]+\/images\/email\/logo\.png"/);
+    expect(html).toContain("background:#4A2373");
+    expect(html).toContain("Your sign-in details");
+    expect(html).toContain("All rights reserved.");
+    expect(html).not.toContain("Unsubscribe");
   });
 
   it("tells a resend recipient their previous password no longer works", async () => {
