@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { moduleLabel, uiLabel } from "./ui-label";
+import { moduleLabel, sortModules, uiLabel } from "./ui-label";
 
 it("shows CRMS as CREOMS, whole word only, and leaves everything else alone", () => {
   expect(uiLabel("CRMS")).toBe("CREOMS");
@@ -16,4 +16,12 @@ it("shows CREOMS Dashboard as Overview and Tickets as Customer Support, other Sy
   expect(moduleLabel("CRMS", "Orders")).toBe("Orders");
   expect(moduleLabel("HRMS", "Dashboard")).toBe("Dashboard");
   expect(moduleLabel("IMS", "Dashboard")).toBe("Dashboard");
+});
+
+it("orders CREOMS Modules as the CREOMS sidebar does, Overview first, and leaves other Systems alone", () => {
+  const names = ["Tickets", "Reports", "Orders", "Dashboard", "Customer Profiles", "Management", "Feedback", "Zeta"];
+  expect(sortModules("CRMS", names.map((name) => ({ name }))).map((m) => m.name)).toEqual(
+    ["Dashboard", "Customer Profiles", "Orders", "Tickets", "Feedback", "Reports", "Management", "Zeta"],
+  );
+  expect(sortModules("POS", [{ name: "B" }, { name: "A" }]).map((m) => m.name)).toEqual(["B", "A"]);
 });

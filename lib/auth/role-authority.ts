@@ -6,8 +6,8 @@ export type Access = "full" | "view" | "none";
 
 const ACCESS_BY_ROLE: Readonly<Record<string, Access>> = { Admin: "full", CEO: "view" };
 
-/** Roles that may also read the shop Settings through the CRMS Portal Settings Module. */
-const SETTINGS_READER_ROLES: readonly string[] = ["CRMS Manager", "CREOMS Manager", "Manager"];
+/** Manager-level Roles that may also read the shop Settings through the CRMS Portal Settings Module (CEO and Admin through canView). */
+const SETTINGS_READER_ROLES: readonly string[] = ["CRMS Manager", "CREOMS Manager", "Manager", "General Manager", "VP", "Vice President"];
 
 export function accessFor(roleName: string): Access {
   return Object.hasOwn(ACCESS_BY_ROLE, roleName) ? ACCESS_BY_ROLE[roleName] : "none";

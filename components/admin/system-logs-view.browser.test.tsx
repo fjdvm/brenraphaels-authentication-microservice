@@ -50,6 +50,7 @@ const options: AuditFilterOptions = {
   modules: [
     { value: "Marketing", systems: ["CRMS"] },
     { value: "Feedback", systems: ["CRMS"] },
+    { value: "Tickets", systems: ["CRMS"] },
   ],
 };
 
@@ -218,7 +219,7 @@ describe("SystemLogsView filters", () => {
     const { load, user } = setup();
     const moduleFilter = screen.getByLabelText("Module");
 
-    expect(within(moduleFilter).getAllByRole("option").map((o) => o.textContent)).toEqual(["All modules", "Marketing", "Feedback"]);
+    expect(within(moduleFilter).getAllByRole("option").map((o) => o.textContent)).toEqual(["All modules", "Marketing", "Feedback", "Customer Support"]);
 
     await user.selectOptions(screen.getByLabelText("System"), "CRMS");
     await user.selectOptions(moduleFilter, "Marketing");
