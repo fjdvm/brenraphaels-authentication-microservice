@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ActivityTable } from "@/components/portal/activity-table";
+import { EmptyState } from "@/components/ui/empty-state";
 import { listMyLogEvents } from "@/lib/audit/audit-logs.server";
 import { MY_LOGS_DESTINATION } from "@/lib/admin/navigation";
 
@@ -33,7 +34,7 @@ export async function RecentActivity() {
       {entries === null ? (
         <p className="text-sm text-on-surface-variant" role="alert">Couldn&apos;t load your recent activity.</p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-on-surface-variant">Nothing yet. What you do in the Portal and your systems appears here.</p>
+        <EmptyState bare compact description="What you do in the Portal and your systems appears here." title="Nothing yet." />
       ) : (
         <ActivityTable columns="home" entries={entries} now={new Date()} />
       )}

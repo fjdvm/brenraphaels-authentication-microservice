@@ -2,6 +2,7 @@ import { ArrowUpRight, LayoutGrid } from "lucide-react";
 
 import { pluralModules, systemStyle } from "@/components/portal/system-style";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
 import { uiLabel } from "@/lib/utils/ui-label";
 
@@ -12,13 +13,11 @@ import { uiLabel } from "@/lib/utils/ui-label";
 export function AccessSystemCards({ systems }: { systems: AccessibleSystem[] }) {
   if (systems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-panel-border bg-surface p-10 text-center">
-        <LayoutGrid aria-hidden="true" className="size-8 text-on-surface-variant" />
-        <h2 className="text-lg font-semibold text-foreground">No Systems available yet</h2>
-        <p className="max-w-sm text-sm text-on-surface-variant">
-          You don&apos;t have access to any Systems. An Administrator needs to grant you access before you can launch one.
-        </p>
-      </div>
+      <EmptyState
+        description="You don't have access to any Systems. An Administrator needs to grant you access before you can launch one."
+        icon={LayoutGrid}
+        title="No Systems available yet"
+      />
     );
   }
 

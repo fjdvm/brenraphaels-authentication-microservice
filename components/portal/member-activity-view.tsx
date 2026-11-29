@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { ActivityTable } from "@/components/portal/activity-table";
 import { FigmaIcon } from "@/components/ui/figma-icon";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AuditFilterOptions, AuditLogEntry, AuditLogFilters } from "@/lib/audit/audit-logs";
 import { dayRangeBounds, DEFAULT_RANGE_DAYS, type DayRange, type SystemLogsResult } from "@/lib/audit/system-logs-query";
 import { cn } from "@/lib/utils/cn";
@@ -188,9 +189,7 @@ export function MemberActivityView({ initial, options, defaultRange, load }: Pro
           Couldn&apos;t load your activity. Try again.
         </p>
       ) : entries.length === 0 ? (
-        <p className="rounded-xl border border-panel-border bg-surface p-6 text-sm text-on-surface-variant">
-          Nothing here. Try a wider date range or another filter.
-        </p>
+        <EmptyState description="Try a wider date range or another filter." title="Nothing here." />
       ) : (
         <>
           <ActivityTable columns="log" entries={entries} now={new Date()} />
