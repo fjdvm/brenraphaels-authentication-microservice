@@ -1,25 +1,30 @@
-import { Activity } from "lucide-react";
 import Link from "next/link";
 
+import { ActivityTable } from "@/components/portal/activity-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MY_LOGS_DESTINATION } from "@/lib/admin/navigation";
 import type { AuditLogEntry } from "@/lib/audit/audit-logs";
-import { formatEventTime } from "@/lib/audit/format-event-time";
 
 /** How many of the Administrator's latest events the Access dashboard shows. */
 export const RECENT_ACTIVITY_SHOWN = 5;
 
-/** Figma "Portal · Access": the signed-in Administrator's latest activity, with a link to their full Activity log. */
+/**
+ * Figma "Portal · Access": the signed-in Administrator's latest activity, with a link to their full
+ * Activity log. Same card and Activity table as the Member home's Recent activity.
+ */
 export function RecentActivity({ entries, now }: { entries: AuditLogEntry[]; now: Date }) {
   return (
     <section
-      aria-label="Your recent activity"
-      className="flex flex-col gap-2.5 rounded-xl border border-panel-border bg-surface px-5 py-4 leading-[normal]"
+      aria-labelledby="admin-recent-activity-title"
+      className="flex w-full flex-col gap-2.5 rounded-xl border border-panel-border bg-surface p-6 leading-[normal]"
     >
-      <div className="flex items-center">
-        <h2 className="flex-1 text-[15px] font-semibold text-foreground">Your recent activity</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="flex-1 text-base font-semibold text-foreground" id="admin-recent-activity-title">
+          Your recent activity
+        </h2>
+        <p className="text-xs whitespace-nowrap text-on-surface-variant">Only you and Admins can see this.</p>
         <Link
-          className="rounded-sm text-[13px] font-medium text-identity outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm text-[13px] font-semibold whitespace-nowrap text-identity outline-none focus-visible:ring-2 focus-visible:ring-ring"
           href={MY_LOGS_DESTINATION.href}
         >
           View all
@@ -28,18 +33,7 @@ export function RecentActivity({ entries, now }: { entries: AuditLogEntry[]; now
       {entries.length === 0 ? (
         <EmptyState bare compact title="No recent activity yet." />
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {entries.slice(0, RECENT_ACTIVITY_SHOWN).map((entry) => (
-            <li className="flex items-center gap-2.5 whitespace-nowrap" key={entry.id}>
-              <Activity aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant" />
-              <span className="text-sm font-medium text-foreground">{entry.action}</span>
-              <span className="truncate text-[13px] text-on-surface-variant">
-                · {entry.system} · {formatEventTime(entry.occurredAt, now)}
-                {entry.description ? ` · ${entry.description}` : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <ActivityTable columns="home" entries={entries.slice(0, RECENT_ACTIVITY_SHOWN)} now={now} />
       )}
     </section>
   );

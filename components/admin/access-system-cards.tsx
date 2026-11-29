@@ -1,8 +1,7 @@
 import { ArrowUpRight, LayoutGrid } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand/brand-lockup";
-import { pluralModules, systemStyle } from "@/components/portal/system-style";
-import { Badge } from "@/components/ui/badge";
+import { systemStyle } from "@/components/portal/system-style";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
 import { uiLabel } from "@/lib/utils/ui-label";
@@ -43,9 +42,6 @@ export function AccessSystemCards({ systems }: { systems: AccessibleSystem[] }) 
                     <Icon aria-hidden="true" className={`size-6 ${style.accent}`} strokeWidth={1.75} />
                   </span>
                 )}
-                <Badge variant="muted">
-                  {system.grantedModules} of {system.totalModules} {pluralModules(system.totalModules)}
-                </Badge>
               </span>
               <span className="flex flex-col gap-1.5">
                 {style.fullName ? null : (

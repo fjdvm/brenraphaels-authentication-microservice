@@ -48,5 +48,3 @@ const FALLBACK_STYLE: SystemStyle = { icon: LayoutGrid, tile: "bg-badge-muted", 
 export function systemStyle(iconName: string | null): SystemStyle {
   return (iconName && SYSTEM_STYLES[iconName]) || FALLBACK_STYLE;
 }
-
-export const pluralModules = (count: number) => `module${count === 1 ? "" : "s"}`;
