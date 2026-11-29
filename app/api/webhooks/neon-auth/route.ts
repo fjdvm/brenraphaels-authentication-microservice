@@ -4,9 +4,6 @@ import { buildPasswordResetEmail } from "@/lib/email/password-reset-email";
 import { createSmtpTransport } from "@/lib/email/smtp-transport";
 import { verifyNeonWebhook } from "@/lib/neon-auth/webhook";
 
-export const maxDuration = 10;
-export const runtime = "nodejs";
-
 /**
  * Neon Auth's blocking `send.magic_link` webhook. Neon gives us the reset token and we send the password-reset email
  * ourselves, in the Bren Raphael's template, to the reset page with the signed Email the page needs. Only a portal User
