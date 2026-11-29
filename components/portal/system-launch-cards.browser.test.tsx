@@ -36,11 +36,20 @@ describe("SystemLaunchCards", () => {
 
     const imsLink = screen.getByRole("link", { name: "Open IMS" });
     expect(imsLink.getAttribute("href")).toBe("https://ims.example.com/app");
-    expect(screen.getByRole("heading", { name: "IMS" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Inventory Management System" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Point of Sale System" })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "Bren Raphael's" })).toHaveLength(2);
     expect(screen.getByText(ims.description!)).toBeTruthy();
     expect(screen.queryByText("ims.example.com")).toBeNull();
     expect(screen.getByRole("link", { name: "Open POS" }).getAttribute("href")).toBe("https://pos.example.com");
     expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("falls back to the short name and icon for a System without a logo", () => {
+    render(<SystemLaunchCards systems={[{ ...pos, id: "scms", name: "SCMS", iconName: null }]} />);
+
+    expect(screen.getByRole("heading", { name: "SCMS" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Bren Raphael's" })).toBeNull();
   });
 
   it("names the Modules the User holds and how many of the System's Modules that is", () => {

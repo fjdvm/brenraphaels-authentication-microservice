@@ -1,6 +1,7 @@
 import { ArrowUpRight, LayoutGrid } from "lucide-react";
 
 import { pluralModules, systemStyle } from "@/components/portal/system-style";
+import { SystemWordmark, systemNameFontClass, systemNameFontStyle } from "@/components/portal/system-wordmark";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
@@ -34,15 +35,25 @@ export function AccessSystemCards({ systems }: { systems: AccessibleSystem[] }) 
               href={system.url}
             >
               <span className="flex h-25 items-center justify-between">
-                <span className={`flex size-12 items-center justify-center rounded-xl ${style.tile}`}>
-                  <Icon aria-hidden="true" className={`size-6 ${style.accent}`} strokeWidth={1.75} />
-                </span>
+                {style.wordmark ? (
+                  <SystemWordmark src={style.wordmark} />
+                ) : (
+                  <span className={`flex size-12 items-center justify-center rounded-xl ${style.tile}`}>
+                    <Icon aria-hidden="true" className={`size-6 ${style.accent}`} strokeWidth={1.75} />
+                  </span>
+                )}
                 <Badge variant="muted">
                   {system.grantedModules} of {system.totalModules} {pluralModules(system.totalModules)}
                 </Badge>
               </span>
               <span className="flex flex-col gap-1.5">
-                <span className="text-xl font-bold text-foreground">{uiLabel(system.name)}</span>
+                {style.fullName ? (
+                  <span className={`text-xl leading-tight ${systemNameFontClass}`} style={systemNameFontStyle}>
+                    {style.fullName}
+                  </span>
+                ) : (
+                  <span className="text-xl font-bold text-foreground">{uiLabel(system.name)}</span>
+                )}
                 {system.description ? (
                   <span className="text-sm text-on-surface-variant">{system.description}</span>
                 ) : null}
