@@ -26,7 +26,7 @@ describe("AccessSystemCards", () => {
 
     const card = screen.getByRole("link", { name: /CREOMS/ });
     expect(card.getAttribute("href")).toBe("https://crms.example.com");
-    expect(within(card).getByText("4 of 5 modules")).toBeTruthy();
+    expect(within(card).queryByText(/of \d+ modules?/)).toBeNull();
     expect(within(card).getByText(crms.description!)).toBeTruthy();
     expect(card.getAttribute("aria-label")).toBe("Open CREOMS");
     expect(within(card).getByText("Open")).toBeTruthy();
@@ -40,12 +40,6 @@ describe("AccessSystemCards", () => {
     const card = screen.getByRole("link", { name: /SCMS/ });
     expect(within(card).getByText("SCMS")).toBeTruthy();
     expect(within(card).queryByText("Bren Raphael's")).toBeNull();
-  });
-
-  it("says one module, not one modules", () => {
-    render(<AccessSystemCards systems={[{ ...crms, grantedModules: 1, totalModules: 1 }]} />);
-
-    expect(screen.getByText("1 of 1 module")).toBeTruthy();
   });
 
   it("explains that access must be granted when there are no Systems", () => {

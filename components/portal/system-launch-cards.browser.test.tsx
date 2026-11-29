@@ -58,7 +58,7 @@ describe("SystemLaunchCards", () => {
 
     const modules = screen.getByRole("list", { name: "POS modules" });
     expect(within(modules).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Orders", "Sales"]);
-    expect(screen.getByText("2 of 7 modules")).toBeTruthy();
+    expect(screen.queryByText(/of \d+ modules?/)).toBeNull();
   });
 
   it("shows CREOMS Dashboard as Overview and Tickets as Customer Support", () => {

@@ -2,8 +2,7 @@ import { LayoutGrid } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { OpenSystemLink } from "@/components/portal/open-system-link";
-import { pluralModules, systemStyle } from "@/components/portal/system-style";
-import { Badge } from "@/components/ui/badge";
+import { systemStyle } from "@/components/portal/system-style";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FigmaIcon } from "@/components/ui/figma-icon";
 import type { AccessibleSystem } from "@/lib/portal/accessible-systems";
@@ -49,9 +48,6 @@ export function SystemLaunchCards({ systems }: { systems: AccessibleSystem[] }) 
                   )}
                 </span>
               )}
-              <Badge className="bg-[#f1f1f3] text-[#52525b]" variant="muted">
-                {system.grantedModules} of {system.totalModules} {pluralModules(system.totalModules)}
-              </Badge>
             </div>
             <div className="flex w-full flex-col gap-1 pt-2">
               {/* The lockup shows the full name; the heading names the card for screen readers. */}
