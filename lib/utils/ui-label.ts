@@ -17,7 +17,7 @@ export function moduleLabel(systemName: string, moduleName: string): string {
 
 /** The CREOMS sidebar order, by stored Module name. Other Systems keep the order they are given. */
 const MODULE_ORDER: Readonly<Record<string, readonly string[]>> = {
-  CRMS: ["Dashboard", "Customer Profiles", "Orders", "Senior/PWD", "Payments", "Fulfilment", "Returns", "Tickets", "Feedback", "Reports", "Management"],
+  CRMS: ["Dashboard", "Customer Profiles", "Orders", "Products & Stocks", "Payments", "Fulfilment", "Returns", "Tickets", "Management"],
 };
 
 /** A System's Modules in the order its sidebar shows them; unknown names keep their order after the known ones. */
