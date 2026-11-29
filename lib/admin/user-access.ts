@@ -13,7 +13,7 @@ export type AccessStore = {
   roleExists(roleId: string): Promise<boolean>;
   /** How many of the given Module ids exist. */
   countModules(moduleIds: string[]): Promise<number>;
-  /** Whether the selection gives the Management Module to a Role other than Manager or CEO. */
+  /** Whether the selection gives the Management Module to a Role that may not hold it. */
   managementBlocked(roleId: string, moduleIds: string[]): Promise<boolean>;
   /**
    * One transaction: set the Role, revoke active grants missing from `moduleIds`
