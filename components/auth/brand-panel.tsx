@@ -1,38 +1,14 @@
 import { Shield } from "lucide-react";
-import Image from "next/image";
 
 import { BrandLockup } from "@/components/brand/brand-lockup";
+import { BrandPhotoSlides, brandPhotoOverlayClass } from "@/components/brand/brand-photo-slides";
 
-// The team photos that crossfade behind the panel (`.brand-slide` in app/globals.css: 18s cycle,
-// 6s each). The negative delays start every photo mid-cycle so the first one shows at once.
-const SLIDES = [
-  { src: "/images/brand/booth.webp", position: "object-[55%_center]", delay: "0s" },
-  { src: "/images/brand/farm-team.webp", position: "object-[45%_bottom]", delay: "-12s" },
-  { src: "/images/brand/warehouse-team.webp", position: "object-[center_70%]", delay: "-6s" },
-] as const;
-
-/** The 620px purple panel beside the form on every Portal auth screen. Hidden below `lg`. */
+/** The purple panel (45% of the width, up to 860px) beside the form on every Portal auth screen. Hidden below `lg`. */
 export function AuthBrandPanel() {
   return (
-    <aside className="relative isolate hidden w-[620px] shrink-0 flex-col overflow-hidden bg-[#361a56] lg:flex">
-      <div aria-hidden="true" className="absolute inset-0 -z-20">
-        {SLIDES.map(({ src, position, delay }, index) => (
-          <Image
-            key={src}
-            src={src}
-            alt=""
-            fill
-            priority={index === 0}
-            sizes="620px"
-            className={`brand-slide object-cover ${position}`}
-            style={{ animationDelay: delay }}
-          />
-        ))}
-      </div>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(54_26_86/0.6)_0%,rgb(54_26_86/0.85)_55%,rgb(31_15_49/0.96)_100%)]"
-      />
+    <aside className="relative isolate hidden w-[45%] max-w-[860px] shrink-0 flex-col overflow-hidden bg-[#361a56] lg:flex">
+      <BrandPhotoSlides className="absolute inset-0 -z-20" sizes="45vw" />
+      <div aria-hidden="true" className={`absolute inset-0 -z-10 ${brandPhotoOverlayClass}`} />
       <div className="relative flex flex-1 flex-col gap-8 px-16 pb-11 pt-14">
         <BrandLockup tone="Dark" />
         <div className="flex-1" />

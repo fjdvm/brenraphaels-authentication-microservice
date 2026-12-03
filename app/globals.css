@@ -219,7 +219,7 @@ body {
 }
 
 /*
- * The auth brand panel's photos (components/auth/brand-panel.tsx): each holds ~6s of an 18s
+ * The team photos behind the auth brand panel and /home (components/brand/brand-photo-slides.tsx): each holds ~6s of an 18s
  * cycle, fading in before the previous one fades out. Pure CSS, so no timer runs (ADR-0005).
  */
 @keyframes brand-slide {
@@ -253,4 +253,16 @@ body {
   .brand-slide:first-child {
     opacity: 1;
   }
+}
+
+/*
+ * Browser autofill paints its own tint only behind the input text, leaving a strip at the edge
+ * of the bordered auth field box (AuthField). Fill autofilled inputs with the field's white instead.
+ */
+[data-auth-field] input:-webkit-autofill,
+[data-auth-field] input:-webkit-autofill:hover,
+[data-auth-field] input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
 }
