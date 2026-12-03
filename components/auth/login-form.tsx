@@ -21,6 +21,7 @@ import {
   authLinkClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { useSystemReturn } from "./use-system-return";
 import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
@@ -33,7 +34,9 @@ export function LoginForm({
   ...returnRequest
 }: { passwordWasReset: boolean } & ReturnRequestProps) {
   const [state, formAction, isPending] = useActionState(loginAction, initialState);
-  useReportLoading(isPending);
+  // Keep the loading bar up while the browser leaves for the System.
+  const leaving = useSystemReturn(state.navigateTo);
+  useReportLoading(isPending || leaving);
   const [username, setUsername] = useState("");
 
   return (
