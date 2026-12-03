@@ -11,7 +11,7 @@ export const CAREERS_URL = "https://shop.buildwrite.me/careers";
 export function HomeScreen() {
   return (
     <main className="relative isolate flex h-svh flex-col overflow-hidden bg-[#361a56]">
-      <BrandPhotoSlides className="absolute inset-0 -z-20" sizes="100vw" />
+      <BrandPhotoSlides frame="wide" className="absolute inset-0 -z-20" sizes="100vw" />
       <div aria-hidden="true" className={`absolute inset-0 -z-10 ${brandPhotoOverlayClass}`} />
 
       <header className="px-6 pt-8 sm:px-16 sm:pt-14">

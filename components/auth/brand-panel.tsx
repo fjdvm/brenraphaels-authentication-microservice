@@ -8,7 +8,7 @@ import { BrandPhotoSlides, brandPhotoOverlayClass } from "@/components/brand/bra
 export function AuthBrandPanel() {
   return (
     <aside className="relative isolate hidden w-[45%] max-w-[860px] shrink-0 flex-col overflow-hidden bg-[#361a56] lg:flex">
-      <BrandPhotoSlides className="absolute inset-0 -z-20" sizes="45vw" />
+      <BrandPhotoSlides frame="panel" className="absolute inset-0 -z-20" sizes="45vw" />
       <div aria-hidden="true" className={`absolute inset-0 -z-10 ${brandPhotoOverlayClass}`} />
       <div className="relative flex flex-1 flex-col gap-8 px-16 pb-11 pt-14">
         <Link aria-label="Bren Raphael's home" className="self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/70" href="/home">
