@@ -7,20 +7,26 @@ import { BrandLockup } from "@/components/brand/brand-lockup";
 import { AuthBrandPanel } from "./brand-panel";
 import { uiLabel } from "@/lib/utils/ui-label";
 
-/** Figma auth frames: the brand panel beside a centred 400px form column. */
+/** Figma auth frames: the brand panel beside a centred 400px form column with its help note. */
 export function AuthPage({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-svh flex-1 bg-white">
       <AuthBrandPanel />
-      {/* The footnote sits out of flow so the form centres on the full height, as in Figma. */}
-      <div className="relative flex min-w-0 flex-1 flex-col items-center px-4 sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col items-center px-4 sm:px-6">
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-center py-16">
-          <BrandLockup className="mb-10 lg:hidden" />
+          <Link
+            aria-label="Bren Raphael's home"
+            className="mb-10 self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-identity/40 lg:hidden"
+            href="/home"
+          >
+            <BrandLockup />
+          </Link>
           {children}
+          {/* Kept with the form it helps with, not pinned to the bottom of the page. */}
+          <p className="mt-8 text-center text-xs/[normal] text-placeholder">
+            Trouble logging in? Contact your administrator.
+          </p>
         </div>
-        <p className="absolute inset-x-4 bottom-[33px] text-center text-xs/[normal] text-placeholder">
-          Trouble logging in? Contact your administrator.
-        </p>
       </div>
     </main>
   );
@@ -96,7 +102,9 @@ export function AuthField({ id, label, icon: Icon, children, trailing }: AuthFie
       <label className="text-[13px]/[normal] font-medium text-field-label" htmlFor={id}>
         {label}
       </label>
-      <div className="flex items-center gap-2.5 rounded-lg border border-input bg-white px-3 transition-colors focus-within:border-identity focus-within:ring-2 focus-within:ring-identity/15">
+      <div
+        data-auth-field
+        className="flex items-center gap-2.5 rounded-lg border border-input bg-white px-3 transition-colors focus-within:border-identity focus-within:ring-2 focus-within:ring-identity/15">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
         {children}
         {trailing}

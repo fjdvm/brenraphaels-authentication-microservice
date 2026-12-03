@@ -40,6 +40,12 @@ describe("proxy matcher", () => {
     expect(runsProxyFor("/api/webhooks/other")).toBe(true);
   });
 
+  it("leaves the public home page open, and only that exact path", () => {
+    expect(runsProxyFor("/home")).toBe(false);
+    expect(runsProxyFor("/home/extra")).toBe(true);
+    expect(runsProxyFor("/homework")).toBe(true);
+  });
+
   it("keeps guarding the portal and the password-change page", () => {
     expect(runsProxyFor("/")).toBe(true);
     expect(runsProxyFor("/change-password")).toBe(true);

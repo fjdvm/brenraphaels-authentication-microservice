@@ -37,6 +37,14 @@ describe("Log in screen (Figma Portal · Log in)", () => {
     expect(container.querySelector('img[src*="logo-tile"]')).not.toBeNull();
   });
 
+  it("links both Lockups to the home page", () => {
+    renderLoginScreen();
+
+    const homeLinks = screen.getAllByRole("link", { name: "Bren Raphael's home" });
+    expect(homeLinks).toHaveLength(2);
+    for (const link of homeLinks) expect(link.getAttribute("href")).toBe("/home");
+  });
+
   it("shows the form fields, remember checkbox, forgot link and button", () => {
     renderLoginScreen();
 
