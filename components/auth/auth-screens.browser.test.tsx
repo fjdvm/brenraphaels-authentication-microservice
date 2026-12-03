@@ -15,7 +15,11 @@ import { VerifyByEmailScreen } from "./verify-by-email-screen";
 afterEach(cleanup);
 
 function expectBrandPanel(container: HTMLElement) {
-  expect(container.textContent).toContain("Everything the team needs to run the business.");
+  expect(container.textContent).toContain("A taste of heritage, run with care.");
+  // The three team photos that crossfade behind the panel, all decorative.
+  const slides = container.querySelectorAll("img.brand-slide");
+  expect(slides).toHaveLength(3);
+  for (const slide of slides) expect(slide.getAttribute("alt")).toBe("");
   expect(screen.getAllByText("Enterprise Suite").length).toBeGreaterThan(0);
   expect(container.textContent).toContain("Trouble logging in? Contact your administrator.");
 }

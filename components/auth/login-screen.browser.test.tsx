@@ -24,11 +24,7 @@ describe("Log in screen (Figma Portal · Log in)", () => {
 
     for (const text of [
       "Internal system · Staff only",
-      "Everything the team needs to run the business.",
-      "Sign in to open the tools for your role: customers and orders, people, inventory or branch sales.",
-      "For Bren Raphael's team members only",
-      "Your access is set by an admin",
-      "Every sign-in is verified by email and logged",
+      "A taste of heritage, run with care.",
       "Protected sign-in with email verification",
       "© 2026 Bren Raphael's · Internal use",
       "Trouble logging in? Contact your administrator.",
