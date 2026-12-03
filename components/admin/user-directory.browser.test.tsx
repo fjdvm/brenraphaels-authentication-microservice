@@ -54,6 +54,21 @@ describe("UserDirectory", () => {
     expect(within(row("2026-AB-004")).getByText("Cashier")).toBeTruthy();
   });
 
+  it("narrows by Status and sorts by name, username or role", async () => {
+    const events = userEvent.setup();
+    renderDirectory();
+    const usernames = () => rows().map((entry) => within(entry).getAllByRole("cell")[1].textContent);
+
+    expect(usernames()).toEqual(["2026-AB-004", "2026-CE-002", "2026-FM-003", "2026-ADMIN-001"]);
+    await events.selectOptions(screen.getByRole("combobox", { name: "Sort" }), "name-desc");
+    expect(usernames()).toEqual(["2026-ADMIN-001", "2026-FM-003", "2026-CE-002", "2026-AB-004"]);
+    await events.selectOptions(screen.getByRole("combobox", { name: "Sort" }), "role-asc");
+    expect(usernames()).toEqual(["2026-ADMIN-001", "2026-AB-004", "2026-CE-002", "2026-FM-003"]);
+
+    await events.selectOptions(screen.getByRole("combobox", { name: "Status" }), "Awaiting first login");
+    expect(usernames()).toEqual(["2026-FM-003"]);
+  });
+
   it("filters by tab, search and Role, and says so when nothing matches", async () => {
     const events = userEvent.setup();
     renderDirectory();

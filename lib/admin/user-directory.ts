@@ -33,7 +33,10 @@ export type UserSummary = { total: number; active: number; superAdmins: number; 
 /** Active counts every User who can log in, including those Awaiting first login. */
 export type UserTab = "all" | "active" | "deleted";
 
-export type UserFilter = { tab: UserTab; query: string; role: string };
+/** `status` narrows further than the tabs can, for example to Users Awaiting first login. */
+export type UserFilter = { tab: UserTab; query: string; role: string; status?: "" | UserStatus };
+
+export type UserSort = "name-asc" | "name-desc" | "username-asc" | "role-asc";
 
 export function summarizeUsers(users: ManagedUser[]): UserSummary {
   const live = users.filter((user) => user.status !== "Deleted");
@@ -46,17 +49,33 @@ export function summarizeUsers(users: ManagedUser[]): UserSummary {
   };
 }
 
-export function filterUsers(users: ManagedUser[], { tab, query, role }: UserFilter): ManagedUser[] {
+export function filterUsers(users: ManagedUser[], { tab, query, role, status }: UserFilter): ManagedUser[] {
   const needle = query.trim().toLowerCase();
 
   return users.filter((user) => {
     if (tab === "active" && user.status === "Deleted") return false;
     if (tab === "deleted" && user.status !== "Deleted") return false;
     if (role && user.roleName !== role) return false;
+    if (status && user.status !== status) return false;
     if (!needle) return true;
 
     return [`${user.firstName} ${user.lastName}`, user.username, user.email].some((field) =>
       field.toLowerCase().includes(needle),
     );
   });
+}
+
+const fullName = (user: ManagedUser) => `${user.firstName} ${user.lastName}`;
+
+/** A sorted copy; the input is left untouched. Ties fall back to the name, so the order is stable. */
+export function sortUsers(users: ManagedUser[], sort: UserSort): ManagedUser[] {
+  const byName = (a: ManagedUser, b: ManagedUser) => fullName(a).localeCompare(fullName(b));
+  const compare: Record<UserSort, (a: ManagedUser, b: ManagedUser) => number> = {
+    "name-asc": byName,
+    "name-desc": (a, b) => byName(b, a),
+    "username-asc": (a, b) => a.username.localeCompare(b.username),
+    "role-asc": (a, b) => a.roleName.localeCompare(b.roleName) || byName(a, b),
+  };
+
+  return [...users].sort(compare[sort]);
 }

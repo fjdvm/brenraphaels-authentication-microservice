@@ -62,6 +62,12 @@ describe("AccountRequestsView", () => {
     expect(screen.queryByText("Mark Villanueva")).toBeNull();
   });
 
+  it("shows no chevron at the end of a row, since the whole row opens the request", () => {
+    render(<AccountRequestsView canWrite heading={heading} now={now} requests={requests} systems={systems} />);
+
+    expect(screen.getByRole("table").querySelector('img[src$="chevron-right.svg"]')).toBeNull();
+  });
+
   it("opens a request from anywhere on its row", async () => {
     render(<AccountRequestsView canWrite heading={heading} now={now} requests={requests} systems={systems} />);
     await userEvent.click(screen.getByRole("cell", { name: "Ana T." }));

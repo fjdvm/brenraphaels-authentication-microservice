@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterUsers, summarizeUsers } from "./user-directory";
+import { filterUsers, sortUsers, summarizeUsers } from "./user-directory";
 
 const user = (username: string, overrides: Partial<Parameters<typeof filterUsers>[0][number]> = {}) => ({
   id: username,
@@ -52,5 +52,31 @@ describe("filterUsers", () => {
   it("narrows to one Role, combined with the tab and search", () => {
     expect(usernames(filterUsers(users, { ...all, role: "Cashier" }))).toEqual(["2026-AB-003"]);
     expect(filterUsers(users, { tab: "active", query: "", role: "Cashier" })).toEqual([]);
+  });
+});
+
+describe("filterUsers by status", () => {
+  it("narrows to one status, which the tabs cannot do for Awaiting first login", () => {
+    const shown = filterUsers(users, { tab: "all", query: "", role: "", status: "Awaiting first login" });
+
+    expect(shown.map((entry) => entry.username)).toEqual(["2026-FM-002"]);
+  });
+});
+
+describe("sortUsers", () => {
+  const usernames = (list: typeof users) => list.map((entry) => entry.username);
+
+  it("sorts by name either way, by username, and by role then name", () => {
+    expect(usernames(sortUsers(users, "name-asc"))).toEqual(["2026-AB-003", "2026-FM-002", "2026-ADMIN-001"]);
+    expect(usernames(sortUsers(users, "name-desc"))).toEqual(["2026-ADMIN-001", "2026-FM-002", "2026-AB-003"]);
+    expect(usernames(sortUsers(users, "username-asc"))).toEqual(["2026-AB-003", "2026-ADMIN-001", "2026-FM-002"]);
+    expect(usernames(sortUsers(users, "role-asc"))).toEqual(["2026-ADMIN-001", "2026-AB-003", "2026-FM-002"]);
+  });
+
+  it("leaves the input untouched", () => {
+    const before = usernames(users);
+    sortUsers(users, "name-desc");
+
+    expect(usernames(users)).toEqual(before);
   });
 });
