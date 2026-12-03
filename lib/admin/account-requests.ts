@@ -34,6 +34,32 @@ export function filterRequests(rows: AccountRequestRow[], tab: RequestTab) {
   return tab === "all" ? rows : rows.filter((row) => TAB_STATUSES[tab].includes(row.status));
 }
 
+export type RequestSort = "newest" | "oldest" | "name-asc" | "name-desc";
+export type RequestFilter = { tab: RequestTab; query: string; role: string; system: string; requester: string };
+
+/** The tab, then the search, role, system and requester filters, then the sort. Frontend only; the input is left untouched. */
+export function queryRequests(rows: AccountRequestRow[], filter: RequestFilter, sort: RequestSort, systems: AccessSystem[]) {
+  const needle = filter.query.trim().toLowerCase();
+  const systemModules = filter.system ? new Set(systems.find((system) => system.id === filter.system)?.modules.map((module) => module.id)) : null;
+
+  const shown = filterRequests(rows, filter.tab).filter((row) => {
+    if (filter.role && row.roleName !== filter.role) return false;
+    if (filter.requester && row.requesterName !== filter.requester) return false;
+    if (systemModules && !row.moduleIds.some((id) => systemModules.has(id))) return false;
+    if (!needle) return true;
+    return [row.personName, row.workEmail].some((field) => field.toLowerCase().includes(needle));
+  });
+
+  const time = (row: AccountRequestRow) => new Date(row.createdAt).getTime();
+  const compare: Record<RequestSort, (a: AccountRequestRow, b: AccountRequestRow) => number> = {
+    newest: (a, b) => time(b) - time(a),
+    oldest: (a, b) => time(a) - time(b),
+    "name-asc": (a, b) => a.personName.localeCompare(b.personName),
+    "name-desc": (a, b) => b.personName.localeCompare(a.personName),
+  };
+  return [...shown].sort(compare[sort]);
+}
+
 export function tabCounts(rows: AccountRequestRow[]): Record<RequestTab, number> {
   return {
     new: filterRequests(rows, "new").length,

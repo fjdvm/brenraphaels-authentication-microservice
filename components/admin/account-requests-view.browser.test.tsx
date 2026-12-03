@@ -62,6 +62,33 @@ describe("AccountRequestsView", () => {
     expect(screen.queryByText("Mark Villanueva")).toBeNull();
   });
 
+  it("opens a request from anywhere on its row", async () => {
+    render(<AccountRequestsView canWrite heading={heading} now={now} requests={requests} systems={systems} />);
+    await userEvent.click(screen.getByRole("cell", { name: "Ana T." }));
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("filters, sorts and explains when filters hide every row", async () => {
+    const rows = [
+      request({ id: "a", status: "new", personName: "Carla Domingo", createdAt: "2026-11-12T01:00:00.000Z" }),
+      request({ id: "c", status: "new", personName: "Ben Cruz", requesterName: "Jude N.", moduleIds: ["m3"], createdAt: "2026-11-13T01:00:00.000Z" }),
+    ];
+    render(<AccountRequestsView canWrite heading={heading} now={now} requests={rows} systems={systems} />);
+    const names = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getByRole("button").textContent);
+
+    expect(names()).toEqual(["Ben Cruzcarla@brenraphaels.ph", "Carla Domingocarla@brenraphaels.ph"]);
+    await userEvent.selectOptions(screen.getByLabelText("Sort"), "Name Z–A");
+    expect(names()[0]).toContain("Carla Domingo");
+
+    await userEvent.selectOptions(screen.getByLabelText("System"), "s2");
+    expect(names()).toHaveLength(1);
+    expect(names()[0]).toContain("Ben Cruz");
+
+    await userEvent.selectOptions(screen.getByLabelText("Requested by"), "Ana T.");
+    expect(screen.getByText("No requests match these filters.")).toBeTruthy();
+  });
+
   it("switches tabs", async () => {
     render(<AccountRequestsView canWrite heading={heading} now={now} requests={requests} systems={systems} />);
     await userEvent.click(screen.getByRole("tab", { name: "All" }));
