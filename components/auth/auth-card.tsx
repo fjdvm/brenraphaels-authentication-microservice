@@ -14,7 +14,13 @@ export function AuthPage({ children }: { children: ReactNode }) {
       <AuthBrandPanel />
       <div className="flex min-w-0 flex-1 flex-col items-center px-4 sm:px-6">
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-center py-16">
-          <BrandLockup className="mb-10 lg:hidden" />
+          <Link
+            aria-label="Bren Raphael's home"
+            className="mb-10 self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-identity/40 lg:hidden"
+            href="/home"
+          >
+            <BrandLockup />
+          </Link>
           {children}
           {/* Kept with the form it helps with, not pinned to the bottom of the page. */}
           <p className="mt-8 text-center text-xs/[normal] text-placeholder">

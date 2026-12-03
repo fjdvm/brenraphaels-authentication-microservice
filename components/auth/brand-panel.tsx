@@ -1,4 +1,5 @@
 import { Shield } from "lucide-react";
+import Link from "next/link";
 
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { BrandPhotoSlides, brandPhotoOverlayClass } from "@/components/brand/brand-photo-slides";
@@ -10,7 +11,9 @@ export function AuthBrandPanel() {
       <BrandPhotoSlides className="absolute inset-0 -z-20" sizes="45vw" />
       <div aria-hidden="true" className={`absolute inset-0 -z-10 ${brandPhotoOverlayClass}`} />
       <div className="relative flex flex-1 flex-col gap-8 px-16 pb-11 pt-14">
-        <BrandLockup tone="Dark" />
+        <Link aria-label="Bren Raphael's home" className="self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/70" href="/home">
+          <BrandLockup tone="Dark" />
+        </Link>
         <div className="flex-1" />
         <div className="flex w-[470px] max-w-full flex-col gap-4">
           <p className="text-[11px]/[normal] font-semibold uppercase tracking-[1.54px] text-auth-panel-subtitle">
