@@ -4,7 +4,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { seeAccountRequestAction, resendRequestLoginAction, declineAccountRequestAction } from "@/actions/account-requests";
-import { useState, type ReactNode } from "react";
+import { ChevronDown, Search } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,13 +15,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { StatusTabs } from "@/components/ui/status-tabs";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import {
-  filterRequests,
   formatWait,
   groupAccess,
+  queryRequests,
   summarizeRequests,
   tabCounts,
   type AccessSystem,
   type AccountRequestRow,
+  type RequestSort,
   type RequestTab,
 } from "@/lib/admin/account-requests";
 import { cn } from "@/lib/utils/cn";
@@ -40,6 +42,13 @@ type Props = {
 };
 
 const panel = "rounded-xl border border-panel-border bg-surface";
+const field = "flex items-center gap-2 rounded-lg border border-input bg-surface px-3 py-[9px] text-sm leading-[normal]";
+const SORTS: { value: RequestSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "name-asc", label: "Name A–Z" },
+  { value: "name-desc", label: "Name Z–A" },
+];
 const PHT = "Asia/Manila";
 
 const STATUS: Record<AccountRequestRow["status"], { label: string; variant: "warning" | "success" | "danger" | "muted" }> = {
@@ -92,6 +101,12 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
   const initialRequest = requests?.find(request => request.id === initialRequestId);
   const [tab, setTab] = useState<RequestTab>(initialRequest?.status === "created" ? "created" : "new");
   const [openId, setOpenId] = useState<string | null>(initialRequest?.id ?? null);
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState("");
+  const [system, setSystem] = useState("");
+  const [requester, setRequester] = useState("");
+  const [sort, setSort] = useState<RequestSort>("newest");
+  const searchId = useId();
   const clock = new Date(now);
 
   const headingBlock = (
@@ -114,7 +129,11 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
 
   const summary = summarizeRequests(requests, clock);
   const counts = tabCounts(requests);
-  const shown = filterRequests(requests, tab);
+  const shown = queryRequests(requests, { tab, query, role, system, requester }, sort, systems);
+  const filtering = Boolean(query.trim() || role || system || requester);
+  const distinct = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  const roles = distinct(requests.map((request) => request.roleName));
+  const requesters = distinct(requests.map((request) => request.requesterName));
   const open = requests.find((request) => request.id === openId) ?? null;
 
   const stats = [
@@ -153,11 +172,32 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
           label: entry.label,
           count: entry.value === "all" ? undefined : counts[entry.value],
         }))}
-      />
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={cn(field, "w-full focus-within:ring-2 focus-within:ring-ring sm:w-60")} htmlFor={searchId}>
+            <Search aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
+            <span className="sr-only">Search name or email</span>
+            <input
+              className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-placeholder"
+              id={searchId}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name or email"
+              type="search"
+              value={query}
+            />
+          </label>
+          <FilterSelect label="Role" onChange={setRole} value={role} options={[{ value: "", label: "All roles" }, ...roles.map((name) => ({ value: name, label: uiLabel(name) }))]} />
+          <FilterSelect label="System" onChange={setSystem} value={system} options={[{ value: "", label: "All systems" }, ...systems.map((entry) => ({ value: entry.id, label: uiLabel(entry.name) }))]} />
+          <FilterSelect label="Requested by" onChange={setRequester} value={requester} options={[{ value: "", label: "All requesters" }, ...requesters.map((name) => ({ value: name, label: name }))]} />
+          <FilterSelect label="Sort" onChange={(value) => setSort(value as RequestSort)} value={sort} options={SORTS} />
+        </div>
+      </StatusTabs>
 
       {shown.length === 0 ? (
         requests.length === 0 ? (
           <EmptyState description="Requests sent from HRMS will show up here." title="No account requests yet." />
+        ) : filtering ? (
+          <EmptyState description="Try another tab, filter or search." title="No requests match these filters." />
         ) : (
           <EmptyState description="Nothing in this view. Try another tab." title="No requests in this tab." />
         )
@@ -166,25 +206,29 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
           <table className="w-full min-w-190 table-fixed text-left leading-[normal]">
             <thead className="text-xs font-medium text-on-surface-variant">
               <tr className="border-b border-table-divider">
-                <th className="w-[240px] py-3 font-medium" scope="col">Person</th>
-                <th className="w-[140px] py-3 font-medium" scope="col">Role</th>
-                <th className="w-[150px] py-3 font-medium" scope="col">Systems</th>
-                <th className="w-[170px] py-3 font-medium" scope="col">Requested by</th>
-                <th className="w-[110px] py-3 font-medium" scope="col">Date</th>
-                <th className="py-3 font-medium" scope="col"><span className="sr-only">Status</span></th>
+                <th className="w-[26%] py-3 pr-3 font-medium" scope="col">Person</th>
+                <th className="py-3 pr-3 font-medium" scope="col">Role</th>
+                <th className="py-3 pr-3 font-medium" scope="col">Systems</th>
+                <th className="py-3 pr-3 font-medium" scope="col">Requested by</th>
+                <th className="py-3 pr-3 font-medium" scope="col">Date</th>
+                <th className="w-28 py-3 font-medium" scope="col"><span className="sr-only">Status</span></th>
               </tr>
             </thead>
             <tbody>
               {shown.map((request) => (
-                <tr className="border-b border-table-divider" key={request.id}>
+                <tr
+                  className="cursor-pointer border-b border-table-divider transition-colors hover:bg-surface-container-low"
+                  key={request.id}
+                  onClick={() => { void openRequest(request.id); }}
+                >
                   <td className="py-3.5 pr-3">
+                    {/* The keyboard and screen-reader target; its click bubbles up to the row, which opens the request. */}
                     <button
-                      className="flex flex-col rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => { void openRequest(request.id); }}
+                      className="flex max-w-full flex-col rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       type="button"
                     >
-                      <span className="text-sm font-semibold text-foreground">{request.personName}</span>
-                      <span className="text-xs text-on-surface-variant">{request.workEmail}</span>
+                      <span className="truncate text-sm font-semibold text-foreground">{request.personName}</span>
+                      <span className="truncate text-xs text-on-surface-variant">{request.workEmail}</span>
                     </button>
                   </td>
                   <td className="py-3.5 pr-3 text-sm text-nav-foreground">{uiLabel(request.roleName)}</td>
@@ -315,6 +359,24 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
         <DeclineDialog onDecline={decline} requester={request.requesterName} />
       </Dialog>
     </DialogContent>
+  );
+}
+
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  const id = useId();
+  return (
+    <div className="relative">
+      <label className="sr-only" htmlFor={id}>{label}</label>
+      <select
+        className={cn(field, "field-sizing-content appearance-none pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+        id={id}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-on-surface-variant" />
+    </div>
   );
 }
 
