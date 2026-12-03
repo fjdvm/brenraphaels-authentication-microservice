@@ -550,10 +550,14 @@ describe("returning to a System after central login", () => {
     return changePasswordAction({ error: null }, form);
   };
 
-  it("resumes the original System request after a successful login", async () => {
+  // The authorize endpoint answers with a cross-origin 302 to the System, which a Server
+  // Action redirect can't follow (it renders "This page couldn't load"), so the action hands
+  // the path back for the form to open with a full-page navigation.
+  it("resumes the original System request after a successful login with a full-page navigation", async () => {
     const token = issueReturnIntent(request);
 
-    await expect(loginWith(token)).rejects.toThrow(redirectsTo(authorizePath(token)));
+    await expect(loginWith(token)).resolves.toEqual({ error: null, navigateTo: authorizePath(token) });
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it("carries the request through the mandatory password change, then resumes it", async () => {
@@ -568,7 +572,7 @@ describe("returning to a System after central login", () => {
     await expect(loginWith(token)).rejects.toThrow(
       redirectsTo(`/change-password?ri=${encodeURIComponent(token)}`),
     );
-    await expect(changeWith(token)).rejects.toThrow(redirectsTo(authorizePath(token)));
+    await expect(changeWith(token)).resolves.toEqual({ error: null, navigateTo: authorizePath(token) });
     expect(mocks.update).toHaveBeenCalledWith({
       where: { id: "portal-user" },
       data: { mustChangePassword: false },

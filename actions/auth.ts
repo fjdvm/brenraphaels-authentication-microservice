@@ -22,7 +22,16 @@ import {
   resetPasswordSchema,
 } from "@/lib/validations/auth";
 
-export type FormState = { error: string | null; message?: string | null };
+export type FormState = {
+  error: string | null;
+  message?: string | null;
+  /**
+   * The authorize path to open with a full-page navigation. The authorize endpoint answers
+   * with a cross-origin 302 to the System, which a Server Action `redirect()` can't follow:
+   * Next resolves it as an RSC navigation and shows "This page couldn't load".
+   */
+  navigateTo?: string;
+};
 
 const INVALID_CREDENTIALS: FormState = { error: "Invalid credentials" };
 
@@ -95,11 +104,15 @@ export async function loginAction(
 
   const resume = resumeTarget(formData);
 
-  redirect(
-    user.mustChangePassword
-      ? withReturnIntent("/change-password", resume.token)
-      : (resume.authorizePath ?? "/"),
-  );
+  if (user.mustChangePassword) {
+    redirect(withReturnIntent("/change-password", resume.token));
+  }
+
+  if (resume.authorizePath) {
+    return { error: null, navigateTo: resume.authorizePath };
+  }
+
+  redirect("/");
 }
 
 export async function logoutAction(): Promise<void> {
@@ -170,7 +183,13 @@ export async function changePasswordAction(
 
   // The System's request resumes at the authorize endpoint, which rechecks the User's
   // eligibility and System access before any code is issued.
-  redirect(resumeTarget(formData).authorizePath ?? "/");
+  const { authorizePath } = resumeTarget(formData);
+
+  if (authorizePath) {
+    return { error: null, navigateTo: authorizePath };
+  }
+
+  redirect("/");
 }
 
 export async function forgotPasswordAction(
