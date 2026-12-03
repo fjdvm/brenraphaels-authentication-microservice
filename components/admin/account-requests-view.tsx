@@ -4,7 +4,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { seeAccountRequestAction, resendRequestLoginAction, declineAccountRequestAction } from "@/actions/account-requests";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FigmaIcon } from "@/components/ui/figma-icon";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { StatusTabs } from "@/components/ui/status-tabs";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import {
@@ -244,7 +245,6 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
                   <td className="py-3.5">
                     <span className="flex items-center justify-end gap-2">
                       <Badge variant={STATUS[request.status].variant}>{STATUS[request.status].label}</Badge>
-                      <FigmaIcon name="chevron-right" />
                     </span>
                   </td>
                 </tr>
@@ -359,24 +359,6 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
         <DeclineDialog onDecline={decline} requester={request.requesterName} />
       </Dialog>
     </DialogContent>
-  );
-}
-
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
-  const id = useId();
-  return (
-    <div className="relative">
-      <label className="sr-only" htmlFor={id}>{label}</label>
-      <select
-        className={cn(field, "field-sizing-content appearance-none pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring")}
-        id={id}
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-on-surface-variant" />
-    </div>
   );
 }
 

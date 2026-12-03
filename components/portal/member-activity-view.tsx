@@ -7,6 +7,7 @@ import { ActivityTable } from "@/components/portal/activity-table";
 import { FigmaIcon } from "@/components/ui/figma-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { AuditFilterOptions, AuditLogEntry, AuditLogFilters } from "@/lib/audit/audit-logs";
+import { LOG_SORTS, viewEntries, type LogSort } from "@/lib/audit/log-view";
 import { dayRangeBounds, DEFAULT_RANGE_DAYS, type DayRange, type SystemLogsResult } from "@/lib/audit/system-logs-query";
 import { cn } from "@/lib/utils/cn";
 import { uiLabel } from "@/lib/utils/ui-label";
@@ -71,6 +72,9 @@ export function MemberActivityView({ initial, options, defaultRange, load }: Pro
   const [failed, setFailed] = useState(initial.status === "error");
   const [loadingMore, setLoadingMore] = useState(false);
   const latest = useRef(0);
+  // Outcome and the sort apply in the browser to everything loaded so far, "Show more" included.
+  const [outcome, setOutcome] = useState<"" | AuditLogEntry["outcome"]>("");
+  const [sort, setSort] = useState<LogSort>("newest");
 
   const rangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
@@ -125,6 +129,7 @@ export function MemberActivityView({ initial, options, defaultRange, load }: Pro
     }
   }
 
+  const shown = entries ? viewEntries(entries, { outcome }, sort) : null;
   const actionOptions = options?.actions.filter((a) => !filters.source || a.systems.includes(filters.source)) ?? [];
 
   return (
@@ -176,11 +181,25 @@ export function MemberActivityView({ initial, options, defaultRange, load }: Pro
             </option>
           ))}
         </FilterSelect>
+
+        <FilterSelect label="Outcome" onChange={(value) => setOutcome(value as typeof outcome)} value={outcome}>
+          <option value="">All outcomes</option>
+          <option value="SUCCESS">Success</option>
+          <option value="FAILURE">Failed</option>
+        </FilterSelect>
+
+        <FilterSelect label="Sort" onChange={(value) => setSort(value as LogSort)} value={sort}>
+          {LOG_SORTS.filter((option) => option.value !== "user-asc").map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </FilterSelect>
       </div>
 
       {rangeInvalid ? (
         <p className="text-sm text-danger-text" role="alert">From must be on or before To</p>
-      ) : entries === null ? (
+      ) : shown === null ? (
         <p className="rounded-xl border border-panel-border bg-surface p-6 text-sm text-on-surface-variant" role="status">
           Loading your activity…
         </p>
@@ -188,11 +207,14 @@ export function MemberActivityView({ initial, options, defaultRange, load }: Pro
         <p className="rounded-xl border border-danger-border bg-surface p-6 text-sm text-danger-text" role="alert">
           Couldn&apos;t load your activity. Try again.
         </p>
-      ) : entries.length === 0 ? (
-        <EmptyState description="Try a wider date range or another filter." title="Nothing here." />
       ) : (
         <>
-          <ActivityTable columns="log" entries={entries} now={new Date()} />
+          {shown.length === 0 ? (
+            <EmptyState description="Try a wider date range or another filter." title="Nothing here." />
+          ) : (
+            <ActivityTable columns="log" entries={shown} now={new Date()} />
+          )}
+          {/* Stays offered when the Outcome filter hides everything loaded so far: older events may match. */}
           {nextCursor ? (
             <button
               className={cn(filterButton, "self-start")}

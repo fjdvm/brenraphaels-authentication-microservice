@@ -29,6 +29,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterSelect, filterField as field } from "@/components/ui/filter-select";
 import type { AuditFilterOptions, AuditLogFilters } from "@/lib/audit/audit-logs";
 import { trackLoading } from "@/lib/loading-bar/store";
 import { downloadSystemLogsCsv, type ExportOutcome } from "@/lib/audit/system-logs-download";
@@ -40,6 +41,7 @@ import {
   type SystemLogsResult,
 } from "@/lib/audit/system-logs-query";
 import { formatEventTime } from "@/lib/audit/format-event-time";
+import { entrySystems, LOG_SORTS, viewEntries, type LogSort } from "@/lib/audit/log-view";
 import { cn } from "@/lib/utils/cn";
 import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
@@ -78,7 +80,6 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
 };
 
 const panel = "rounded-xl border border-panel-border bg-surface";
-const field = "flex items-center gap-2 rounded-lg border border-input bg-surface px-3 py-[9px] text-sm leading-[normal]";
 const dateField =
   "rounded-lg border border-input bg-surface px-3 py-2 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-danger-text";
 
@@ -185,6 +186,10 @@ export function SystemLogsView({
   const latest = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState<keyof typeof exportMessages | null>(null);
+  // Sorting, and on My Logs the System and Outcome filters, apply in the browser to the page already loaded.
+  const [sort, setSort] = useState<LogSort>("newest");
+  const [localSystem, setLocalSystem] = useState("");
+  const [localOutcome, setLocalOutcome] = useState<"" | "SUCCESS" | "FAILURE">("");
 
   const rangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
@@ -262,6 +267,12 @@ export function SystemLogsView({
   const nextCursor = result?.status === "ok" && !capped ? result.nextCursor : null;
   // Without a total from the service: the last page knows its count; a page with more behind it sits inside the cap.
   const total = result?.status === "ok" && result.nextCursor === null ? end : MAX_EVENTS;
+
+  const loaded = result?.status === "ok" ? result.entries : [];
+  const shown = viewEntries(loaded, personal ? { system: localSystem, outcome: localOutcome } : {}, sort);
+  // The chosen System stays offered even when the page loaded next has none of it.
+  const systemChoices = [...new Set([...entrySystems(loaded), ...(localSystem ? [localSystem] : [])])].sort((a, b) => a.localeCompare(b));
+  const sortOptions = showActor ? LOG_SORTS : LOG_SORTS.filter((option) => option.value !== "user-asc");
 
   // The service exports a whole, bounded date range only.
   const exportable = Boolean(filters.from && filters.to) && !rangeInvalid;
@@ -356,7 +367,27 @@ export function SystemLogsView({
           </Popover.Portal>
         </Popover.Root>
 
-        {personal ? null : (
+        {personal ? (
+          <>
+            <FilterSelect label="System" value={localSystem} onChange={setLocalSystem}>
+              <option value="">All systems</option>
+              {systemChoices.map((system) => (
+                <option key={system} value={system}>
+                  {uiLabel(system)}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Outcome"
+              value={localOutcome}
+              onChange={(outcome) => setLocalOutcome(outcome as typeof localOutcome)}
+            >
+              <option value="">All outcomes</option>
+              <option value="SUCCESS">Success</option>
+              <option value="FAILURE">Failed</option>
+            </FilterSelect>
+          </>
+        ) : (
           <>
             <FilterSelect label="Action" value={filters.action} onChange={(action) => refilter({ action })}>
               <option value="">All actions</option>
@@ -394,6 +425,8 @@ export function SystemLogsView({
           </>
         )}
 
+        <FilterSelect label="Sort" value={sort} onChange={(value) => setSort(value as LogSort)} options={sortOptions} />
+
         {rangeInvalid ? (
           <p role="alert" className="w-full text-sm text-danger-text">
             From must be on or before To
@@ -418,6 +451,8 @@ export function SystemLogsView({
         <section aria-label={copy.title} className={cn(panel, "px-5 py-1")}>
           {result.entries.length === 0 ? (
             <EmptyState bare description={copy.empty} title="No events match" />
+          ) : shown.length === 0 ? (
+            <EmptyState bare description="Try another System or Outcome, or another page." title="No events on this page match" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-240 text-left leading-[normal]">
@@ -432,7 +467,7 @@ export function SystemLogsView({
                   </tr>
                 </thead>
                 <tbody>
-                  {result.entries.map((entry) => {
+                  {shown.map((entry) => {
                     const ActionIcon = ACTION_ICONS[entry.actionValue] ?? Activity;
                     const failed = entry.outcome === "FAILURE";
 
@@ -513,35 +548,6 @@ export function SystemLogsView({
           </nav>
         </section>
       )}
-    </div>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        className={cn(field, "field-sizing-content appearance-none pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring")}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-on-surface-variant"
-      />
     </div>
   );
 }

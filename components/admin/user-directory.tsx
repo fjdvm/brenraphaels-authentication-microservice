@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Key, Search } from "lucide-react";
+import { Key, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -10,14 +10,17 @@ import { UserLifecycleButton } from "@/components/admin/user-lifecycle-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterSelect, filterField as field } from "@/components/ui/filter-select";
 import { StatusTabs } from "@/components/ui/status-tabs";
 import { useOptimisticUpdate } from "@/hooks/use-optimistic-update";
 import {
   applyLifecycleChange,
   filterUsers,
+  sortUsers,
   summarizeUsers,
   type LifecycleChange,
   type ManagedUser,
+  type UserSort,
   type UserStatus,
   type UserTab,
 } from "@/lib/admin/user-directory";
@@ -49,7 +52,18 @@ const STATUS_BADGE: Record<UserStatus, "success" | "warning" | "danger"> = {
 };
 
 const panel = "rounded-xl border border-panel-border bg-surface";
-const field = "flex items-center gap-2 rounded-lg border border-input bg-surface px-3 py-[9px] text-sm leading-[normal]";
+const STATUSES: { value: "" | UserStatus; label: string }[] = [
+  { value: "", label: "All statuses" },
+  { value: "Active", label: "Active" },
+  { value: "Awaiting first login", label: "Awaiting first login" },
+  { value: "Deleted", label: "Deleted" },
+];
+const SORTS: { value: UserSort; label: string }[] = [
+  { value: "name-asc", label: "Name A–Z" },
+  { value: "name-desc", label: "Name Z–A" },
+  { value: "username-asc", label: "Username A–Z" },
+  { value: "role-asc", label: "Role A–Z" },
+];
 
 /** Figma "Portal · User management": summary, filters and the Users table. */
 export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite, actions }: Props) {
@@ -58,10 +72,11 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const searchId = useId();
-  const roleId = useId();
+  const [status, setStatus] = useState<"" | UserStatus>("");
+  const [sort, setSort] = useState<UserSort>("name-asc");
 
   const summary = summarizeUsers(users);
-  const shown = filterUsers(users, { tab, query, role });
+  const shown = sortUsers(filterUsers(users, { tab, query, role, status }), sort);
   const refusedUser = refusal && users.find((user) => user.id === refusal.change.userId);
   const refusalMessage = refusal
     ? `${refusal.change.to === "deleted" ? "Could not delete" : "Could not restore"} ${refusedUser ? refusedUser.username : "the user"}: ${refusal.reason}`
@@ -125,36 +140,19 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
               value={query}
             />
           </label>
-          <div className="relative">
-            <label className="sr-only" htmlFor={roleId}>
-              Role
-            </label>
-            <select
-              className={cn(
-                field,
-                "field-sizing-content appearance-none pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-              id={roleId}
-              onChange={(event) => setRole(event.target.value)}
-              value={role}
-            >
-              <option value="">All roles</option>
-              {roles.map((name) => (
-                <option key={name} value={name}>
-                  {uiLabel(name)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-on-surface-variant"
-            />
-          </div>
+          <FilterSelect
+            label="Role"
+            onChange={setRole}
+            options={[{ value: "", label: "All roles" }, ...roles.map((name) => ({ value: name, label: uiLabel(name) }))]}
+            value={role}
+          />
+          <FilterSelect label="Status" onChange={(value) => setStatus(value as "" | UserStatus)} options={STATUSES} value={status} />
+          <FilterSelect label="Sort" onChange={(value) => setSort(value as UserSort)} options={SORTS} value={sort} />
         </div>
       </StatusTabs>
 
       {shown.length === 0 ? (
-        <EmptyState description="Try another tab, role or search." title="No users match these filters." />
+        <EmptyState description="Try another tab, filter or search." title="No users match these filters." />
       ) : (
         <div className={cn(panel, "overflow-x-auto px-5 py-1")}>
           <table className="w-full min-w-240 table-fixed text-left leading-[normal]">

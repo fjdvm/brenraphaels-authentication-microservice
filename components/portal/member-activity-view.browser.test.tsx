@@ -51,6 +51,21 @@ describe("MemberActivityView", () => {
     expect(screen.getByText("See something you didn't do? Change your password and tell an Admin.")).toBeTruthy();
   });
 
+  it("narrows by Outcome and sorts what is loaded, without asking the service again", async () => {
+    const load = vi.fn();
+    const user = userEvent.setup();
+    const older = { ...entry("2", "Changed password"), occurredAt: new Date("2026-11-16T06:31:00Z"), outcome: "FAILURE" as const };
+    render(<MemberActivityView defaultRange={range} initial={ok(entry("1", "Signed in"), older)} load={load} options={options} />);
+    const shown = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent);
+
+    expect(shown()).toEqual(["Signed in", "Changed password"]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort" }), "oldest");
+    expect(shown()).toEqual(["Changed password", "Signed in"]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Outcome" }), "FAILURE");
+    expect(shown()).toEqual(["Changed password"]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it("asks for the chosen System and shows what comes back", async () => {
     const load = vi.fn(async () => ok(entry("2", "Replied")));
     const user = userEvent.setup();

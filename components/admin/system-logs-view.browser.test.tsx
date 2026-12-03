@@ -74,6 +74,18 @@ function setup(initial: SystemLogsResult = ok(entries), load = vi.fn().mockResol
 }
 
 describe("SystemLogsView rows", () => {
+  it("sorts the loaded page in the browser without reloading", async () => {
+    const { load, user } = setup();
+    const actions = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[2].textContent);
+
+    expect(actions()).toEqual(["Signed in", "Failed sign-in"]);
+    await user.selectOptions(screen.getByLabelText("Sort"), "oldest");
+    expect(actions()).toEqual(["Failed sign-in", "Signed in"]);
+    await user.selectOptions(screen.getByLabelText("Sort"), "user-asc");
+    expect(actions()).toEqual(["Signed in", "Failed sign-in"]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it("shows actor, action, detail, time and a truthful outcome for each event", () => {
     setup();
 
@@ -522,14 +534,29 @@ describe("SystemLogsView as My Logs", () => {
     expect(screen.queryByRole("button", { name: /export/i })).toBeNull();
   });
 
-  it("offers only search and the date range: no System, Action or Outcome filter", () => {
+  it("filters the loaded page by System and Outcome in the browser, with no Action filter", async () => {
+    const { load, user } = setupMine();
+
+    expect(screen.queryByLabelText("Action")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Outcome"), "FAILURE");
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1);
+    expect(screen.getByText("Failed sign-in")).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText("Outcome"), "");
+    await user.selectOptions(screen.getByLabelText("System"), "Portal");
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1);
+    expect(screen.getByText("Signed in")).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText("Outcome"), "FAILURE");
+    expect(screen.getByText("No events on this page match")).toBeTruthy();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("sorts without a User option", () => {
     setupMine();
 
-    expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Date range/ })).toBeTruthy();
-    expect(screen.queryByLabelText("System")).toBeNull();
-    expect(screen.queryByLabelText("Action")).toBeNull();
-    expect(screen.queryByLabelText("Outcome")).toBeNull();
+    const sorts = within(screen.getByLabelText("Sort")).getAllByRole("option").map((option) => option.textContent);
+    expect(sorts).toEqual(["Newest first", "Oldest first", "Action A–Z"]);
   });
 
   it("searches and pages the same way", async () => {
