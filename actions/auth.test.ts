@@ -211,8 +211,8 @@ describe("changePasswordAction", () => {
   const validPasswordChange = (overrides: Record<string, string> = {}) => {
     const form = new FormData();
     form.set("currentPassword", "temporary-password");
-    form.set("password", "new-password");
-    form.set("confirmation", "new-password");
+    form.set("password", "New-passw0rd");
+    form.set("confirmation", "New-passw0rd");
     for (const [name, value] of Object.entries(overrides)) form.set(name, value);
     return form;
   };
@@ -235,8 +235,11 @@ describe("changePasswordAction", () => {
 
   it.each([
     ["a password under eight characters", { password: "short", confirmation: "short" }, "Use at least 8 characters."],
+    ["a password without an uppercase letter", { password: "passw0rd!", confirmation: "passw0rd!" }, "Add at least one uppercase letter."],
+    ["a password without a number", { password: "Password!", confirmation: "Password!" }, "Add at least one number."],
+    ["a password without a special character", { password: "Passw0rd1", confirmation: "Passw0rd1" }, "Add at least one special character."],
     ["mismatched passwords", { confirmation: "different-password" }, "The new passwords don't match."],
-    ["the current password reused", { password: "temporary-password", confirmation: "temporary-password" }, "Choose a password different from your current one."],
+    ["the current password reused", { currentPassword: "Temp-passw0rd", password: "Temp-passw0rd", confirmation: "Temp-passw0rd" }, "Choose a password different from your current one."],
   ])("rejects %s", async (_case, fields, error) => {
     await expect(
       changePasswordAction({ error: null }, validPasswordChange(fields)),
@@ -294,7 +297,7 @@ describe("changePasswordAction", () => {
 
     expect(mocks.changePassword).toHaveBeenCalledWith({
       currentPassword: "temporary-password",
-      newPassword: "new-password",
+      newPassword: "New-passw0rd",
       revokeOtherSessions: true,
     });
     expect(mocks.update).toHaveBeenCalledWith({
@@ -380,8 +383,8 @@ describe("resetPasswordAction", () => {
   const validReset = (overrides: Record<string, string> = {}) => {
     const form = new FormData();
     form.set("token", "valid-reset-token");
-    form.set("password", "new-password");
-    form.set("confirmation", "new-password");
+    form.set("password", "New-passw0rd");
+    form.set("confirmation", "New-passw0rd");
     for (const [name, value] of Object.entries(overrides)) form.set(name, value);
     return form;
   };
@@ -428,7 +431,7 @@ describe("resetPasswordAction", () => {
     ).rejects.toThrow("redirect:/login?reset=1");
 
     expect(mocks.resetPassword).toHaveBeenCalledWith({
-      newPassword: "new-password",
+      newPassword: "New-passw0rd",
       token: "valid-reset-token",
     });
     expect(mocks.updateMany).toHaveBeenCalledWith({
@@ -544,8 +547,8 @@ describe("returning to a System after central login", () => {
   const changeWith = (token?: string) => {
     const form = new FormData();
     form.set("currentPassword", "temporary-password");
-    form.set("password", "new-password");
-    form.set("confirmation", "new-password");
+    form.set("password", "New-passw0rd");
+    form.set("confirmation", "New-passw0rd");
     if (token !== undefined) form.set("ri", token);
     return changePasswordAction({ error: null }, form);
   };

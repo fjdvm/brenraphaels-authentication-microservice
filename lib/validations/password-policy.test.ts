@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PASSWORD_REQUIREMENTS } from "./password-requirements";
+import { PASSWORD_REQUIREMENTS } from "./password-policy";
 
 const met = (password: string) => PASSWORD_REQUIREMENTS.filter(({ isMet }) => isMet(password)).map(({ label }) => label);
 

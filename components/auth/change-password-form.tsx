@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { changePasswordAction, type FormState } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -15,6 +15,7 @@ import {
   authFormClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { PasswordRequirements } from "./password-requirements";
 import { useSystemReturn } from "./use-system-return";
 import { useReportLoading } from "@/hooks/use-loading-bar";
 
@@ -22,6 +23,7 @@ const initialState: FormState = { error: null };
 
 // Figma has no Change password frame; it follows the Log in frame.
 export function ChangePasswordForm(returnRequest: ReturnRequestProps) {
+  const [password, setPassword] = useState("");
   const [state, formAction, isPending] = useActionState(changePasswordAction, initialState);
   // Keep the loading bar up while the browser leaves for the System.
   const leaving = useSystemReturn(state.navigateTo);
@@ -47,7 +49,9 @@ export function ChangePasswordForm(returnRequest: ReturnRequestProps) {
           label="New password"
           minLength={MIN_PASSWORD_LENGTH}
           name="password"
+          onChange={setPassword}
         />
+        <PasswordRequirements password={password} />
         <PasswordInput
           autoComplete="new-password"
           id="confirmation"

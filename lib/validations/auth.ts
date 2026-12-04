@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const MIN_PASSWORD_LENGTH = 8;
+import { PASSWORD_REQUIREMENTS } from "./password-policy";
+
+export { MIN_PASSWORD_LENGTH } from "./password-policy";
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1).max(64),
@@ -11,10 +13,15 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
 });
 
+// Every unmet requirement is reported, in the chips' order.
 const newPassword = z
   .string()
-  .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`)
-  .max(128, "Use 128 characters or fewer.");
+  .max(128, "Use 128 characters or fewer.")
+  .superRefine((password, context) => {
+    for (const { isMet, message } of PASSWORD_REQUIREMENTS) {
+      if (!isMet(password)) context.addIssue({ code: "custom", message });
+    }
+  });
 
 export const changePasswordSchema = z
   .object({
