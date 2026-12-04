@@ -14,7 +14,7 @@ export function AuthBrandPanel() {
         <Link aria-label="Bren Raphael's home" className="self-start rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/70" href="/home">
           <BrandLockup tone="Dark" />
         </Link>
-        <div className="flex-1" />
+        <div className="flex-[2]" />
         <div className="flex w-[470px] max-w-full flex-col gap-4">
           <p className="text-[11px]/[normal] font-semibold uppercase tracking-[1.54px] text-auth-panel-subtitle">
             Internal system · Staff only
@@ -23,7 +23,7 @@ export function AuthBrandPanel() {
             A taste of heritage, run with care.
           </p>
         </div>
-        <div className="flex-[2]" />
+        <div className="flex-1" />
         <div className="flex items-center gap-2 text-xs/[normal]">
           <Shield aria-hidden="true" className="size-[15px] shrink-0 text-auth-panel-note" />
           <p className="flex-1 text-auth-panel-note">Protected sign-in with email verification</p>
