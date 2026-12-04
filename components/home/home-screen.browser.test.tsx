@@ -15,11 +15,11 @@ describe("Home page", () => {
     expect(screen.getByRole("heading", { name: "A taste of heritage, run with care." })).toBeTruthy();
   });
 
-  it("sends Get Started to the staff log in and Be One of Us to the careers page", () => {
+  it("sends Get Started to the staff log in and Join our growing family to the careers page", () => {
     render(<HomeScreen />);
 
     expect(screen.getByRole("link", { name: "Get Started" }).getAttribute("href")).toBe("/login");
-    expect(screen.getByRole("link", { name: "Be One of Us" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Join our growing family" }).getAttribute("href")).toBe(
       "https://shop.buildwrite.me/careers",
     );
   });

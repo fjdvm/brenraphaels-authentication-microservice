@@ -39,7 +39,7 @@ export function HomeScreen() {
             className="h-12 rounded-lg border border-white/70 bg-transparent px-7 text-[15px] text-white hover:bg-white/10"
             size="lg"
           >
-            <a href={CAREERS_URL}>Be One of Us</a>
+            <a href={CAREERS_URL}>Join our growing family</a>
           </Button>
         </div>
       </section>
