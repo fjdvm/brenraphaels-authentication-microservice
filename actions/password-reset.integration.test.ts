@@ -32,7 +32,7 @@ describe.skipIf(!databaseUrl)("password recovery through Server Actions on dispo
     return form;
   };
   const resetForm = (fields: Record<string, string> = {}) => formFor({
-    token, password: "new-password", confirmation: "new-password", ...fields,
+    token, password: "New-passw0rd", confirmation: "New-passw0rd", ...fields,
   });
   const status = async () => (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).mustChangePassword;
   const invalid = { error: "This reset link is invalid or has expired. Request a new one." };
@@ -112,7 +112,7 @@ describe.skipIf(!databaseUrl)("password recovery through Server Actions on dispo
     const fields = signedLink.resetLinkParams(email);
     await expect(actions.resetPasswordAction({ error: null }, resetForm(fields))).rejects.toThrow("redirect:/login?reset=1");
     expect(await status()).toBe(false);
-    expect(neon.reset).toHaveBeenCalledWith({ token, newPassword: "new-password" });
+    expect(neon.reset).toHaveBeenCalledWith({ token, newPassword: "New-passw0rd" });
     await expect(actions.resetPasswordAction({ error: null }, resetForm(fields))).resolves.toEqual(invalid);
   });
 

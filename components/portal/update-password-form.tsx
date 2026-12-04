@@ -5,9 +5,7 @@ import { toast } from "sonner";
 
 import { updatePasswordAction } from "@/actions/account";
 import type { FormState } from "@/actions/auth";
-import { FigmaIcon } from "@/components/ui/figma-icon";
-import { PASSWORD_REQUIREMENTS } from "@/lib/portal/password-requirements";
-import { cn } from "@/lib/utils/cn";
+import { PasswordRequirements } from "@/components/auth/password-requirements";
 import { MIN_PASSWORD_LENGTH } from "@/lib/validations/auth";
 import { useReportLoading, useTrackedTransition } from "@/hooks/use-loading-bar";
 
@@ -80,31 +78,13 @@ function Fields({ pending }: { pending: boolean }) {
         minLength={MIN_PASSWORD_LENGTH}
         name="confirmation"
       />
-      <ul aria-label="Password requirements" className="flex w-full flex-wrap gap-1.5 leading-[normal]">
-        {PASSWORD_REQUIREMENTS.map(({ label, isMet }) => {
-          const met = isMet(password);
-
-          return (
-            <li
-              className={cn(
-                "flex items-center rounded-full py-[3px] text-xs font-medium",
-                met ? "gap-[5px] bg-badge-success pr-2.5 pl-[7px] text-badge-success-foreground" : "bg-[#f1f1f3] px-2.5 text-[#52525b]",
-              )}
-              data-met={met}
-              key={label}
-            >
-              {met ? <FigmaIcon name="check-12-green" /> : null}
-              {label}
-            </li>
-          );
-        })}
-      </ul>
+      <PasswordRequirements password={password} />
       <UpdateButton pending={pending} />
     </>
   );
 }
 
-/** Figma "Member · Change password": current, new and confirm, with the four requirement chips. */
+/** Figma "Member · Change password": current, new and confirm, with the requirement chips. */
 export function UpdatePasswordForm() {
   const [state, formAction, isActionPending] = useActionState(async (previous: State, formData: FormData): Promise<State> => {
     const result = await updatePasswordAction(previous, formData);

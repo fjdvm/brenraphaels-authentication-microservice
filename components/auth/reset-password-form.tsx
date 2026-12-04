@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { resetPasswordAction, type FormState } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -16,6 +16,7 @@ import {
   authLinkClass,
 } from "./auth-card";
 import { PasswordInput } from "./password-input";
+import { PasswordRequirements } from "./password-requirements";
 import { useReportLoading } from "@/hooks/use-loading-bar";
 
 const initialState: FormState = { error: null };
@@ -28,6 +29,7 @@ type ResetPasswordFormProps = {
 
 // Figma has no frame for the reset link's destination; it follows Forgot password.
 export function ResetPasswordForm({ token, email, signature }: ResetPasswordFormProps) {
+  const [password, setPassword] = useState("");
   const [state, formAction, isPending] = useActionState(resetPasswordAction, initialState);
   useReportLoading(isPending);
 
@@ -47,7 +49,9 @@ export function ResetPasswordForm({ token, email, signature }: ResetPasswordForm
           label="New password"
           minLength={MIN_PASSWORD_LENGTH}
           name="password"
+          onChange={setPassword}
         />
+        <PasswordRequirements password={password} />
         <PasswordInput
           autoComplete="new-password"
           id="confirmation"

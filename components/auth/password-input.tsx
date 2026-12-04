@@ -11,6 +11,7 @@ type PasswordInputProps = {
   name: string;
   autoComplete: "current-password" | "new-password";
   minLength?: number;
+  onChange?: (value: string) => void;
 };
 
 export function PasswordInput({
@@ -19,6 +20,7 @@ export function PasswordInput({
   name,
   autoComplete,
   minLength,
+  onChange,
 }: PasswordInputProps) {
   const [isVisible, setIsVisible] = useState(false);
   const ToggleIcon = isVisible ? EyeOff : Eye;
@@ -46,6 +48,7 @@ export function PasswordInput({
         id={id}
         minLength={minLength}
         name={name}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
         placeholder="••••••••"
         required
         type={isVisible ? "text" : "password"}
