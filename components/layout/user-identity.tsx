@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils/cn";
+import { uiLabel } from "@/lib/utils/ui-label";
 
 /** The signed-in User as the shell shows them; never anything a browser must not hold. */
 export type ShellUser = {
@@ -59,7 +60,7 @@ export function UserCard({ user }: { user: ShellUser }) {
         <p className="w-full truncate text-xs leading-[normal] text-on-surface-variant">{user.email}</p>
         <p className="pt-1">
           <span className="block rounded-full bg-identity-badge px-2 py-0.5 text-[11px] font-semibold leading-[normal] text-identity">
-            {user.roleName}
+            {uiLabel(user.roleName)}
           </span>
         </p>
       </div>

@@ -33,4 +33,13 @@ describe("PortalShell", () => {
     expect(screen.getByText("page")).toBeTruthy();
     vi.unstubAllGlobals();
   });
+
+  it("names a CRMS Role as CREOMS under the User's name", () => {
+    vi.stubGlobal("fetch", async () => Response.json({ available: true, unread: 0, notifications: [] }));
+    render(<PortalShell user={{ ...user, roleName: "CRMS Manager" }}><p>page</p></PortalShell>);
+
+    expect(screen.getByText("CREOMS Manager")).toBeTruthy();
+    expect(screen.queryByText("CRMS Manager")).toBeNull();
+    vi.unstubAllGlobals();
+  });
 });
