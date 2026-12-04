@@ -98,10 +98,10 @@ describe("SystemLaunchCards", () => {
 describe("Opening a System", () => {
   afterEach(cleanup);
 
-  it("opens the System in a new tab and shows no loading card", () => {
+  it("opens the System in the same tab and shows no loading card", () => {
     render(<SystemLaunchCards systems={[ims, pos]} />);
     const link = screen.getByRole("link", { name: "Open POS" });
-    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("target")).toBeNull();
 
     // jsdom can't navigate; stop the browser leaving so the page can be inspected.
     link.addEventListener("click", (event) => event.preventDefault(), { once: true });

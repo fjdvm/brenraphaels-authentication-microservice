@@ -8,12 +8,11 @@ import { OpenSystemLink } from "./open-system-link";
 describe("OpenSystemLink", () => {
   afterEach(cleanup);
 
-  it("opens the System in a new tab and shows no loading card", () => {
+  it("opens the System in the same tab and shows no loading card", () => {
     render(<OpenSystemLink name="CRMS" url="https://crms.example.com" />);
     const link = screen.getByRole("link", { name: /Open CRMS/ });
     expect(link.getAttribute("href")).toBe("https://crms.example.com");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(link.getAttribute("target")).toBeNull();
 
     fireEvent.click(link);
 
