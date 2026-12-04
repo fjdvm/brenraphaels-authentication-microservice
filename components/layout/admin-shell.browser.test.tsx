@@ -87,6 +87,15 @@ describe("Administrator navigation journeys", () => {
     expect(card.textContent).toContain("Admin");
   });
 
+  it("names a CRMS Role as CREOMS on the profile card", () => {
+    setViewport(false);
+    render(<AdminShell user={{ ...administrator, roleName: "CRMS Manager" }}><div>Page content</div></AdminShell>);
+
+    const card = screen.getByRole("region", { name: "Signed in as" });
+    expect(card.textContent).toContain("CREOMS Manager");
+    expect(card.textContent).not.toContain("CRMS Manager");
+  });
+
   it("opens a phone drawer that closes with Escape and restores focus", async () => {
     setViewport(true);
     const user = userEvent.setup();

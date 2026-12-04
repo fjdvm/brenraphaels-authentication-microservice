@@ -34,7 +34,7 @@ export function PortalShell({ children, user, systemNames }: PortalShellProps) {
               <p className="truncate text-sm font-semibold leading-[normal] text-foreground">
                 {user.firstName} {user.lastName}
               </p>
-              <p className="truncate text-xs leading-[normal] text-on-surface-variant">{user.roleName}</p>
+              <p className="truncate text-xs leading-[normal] text-on-surface-variant">{uiLabel(user.roleName)}</p>
             </div>
           </div>
           <LogoutButton description={logoutDescription(systemNames)} layout="header" />
