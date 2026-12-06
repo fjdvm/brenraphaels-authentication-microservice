@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isRefused } from "@/lib/access-cutoff/rule";
 import { prisma } from "@/lib/db/prisma";
 
 import { HRMS_HIRING_MODULES, LEGACY_HRMS_HIRING } from "./hrms-legacy-hiring";
@@ -14,13 +15,14 @@ export const prismaHandoffPorts: HandoffPorts & ValidationPorts & SystemsPorts =
       select: { id: true, name: true, callbackUrls: true, backendSecretHash: true },
     }),
 
-  async isUserEligible(userId) {
+  async isUserEligible(userId, now = new Date()) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { isDeleted: true, mustChangePassword: true },
+      select: { isDeleted: true, cutOffAt: true, mustChangePassword: true },
     });
 
-    return Boolean(user && !user.isDeleted && !user.mustChangePassword);
+    // A Disabled User is refused exactly like a Deleted one.
+    return Boolean(user && !isRefused(user, now) && !user.mustChangePassword);
   },
 
   async hasActiveGrantInSystem(userId, systemId) {

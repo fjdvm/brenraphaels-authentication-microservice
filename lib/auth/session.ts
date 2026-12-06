@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { forbidden, redirect } from "next/navigation";
 
+import { isRefused } from "@/lib/access-cutoff/rule";
 import { prisma } from "@/lib/db/prisma";
 
 import { canView, canWrite } from "./role-authority";
@@ -39,7 +40,7 @@ export const getPortalUser = cache(async (): Promise<PortalUser | null> => {
     include: { role: { select: { isAdministrator: true, name: true } } },
   });
 
-  if (!user || user.isDeleted) {
+  if (!user || isRefused(user, new Date())) {
     return null;
   }
 
@@ -146,10 +147,10 @@ export async function getFreshCentralSession(): Promise<FreshCentralSession> {
 
   const user = await prisma.user.findUnique({
     where: { neonAuthUserId: session.user.id },
-    select: { id: true, isDeleted: true, mustChangePassword: true },
+    select: { id: true, isDeleted: true, cutOffAt: true, mustChangePassword: true },
   });
 
-  if (!user || user.isDeleted) {
+  if (!user || isRefused(user, new Date())) {
     return { status: "ineligible" };
   }
 

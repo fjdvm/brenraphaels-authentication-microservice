@@ -97,7 +97,7 @@ describe("loginAction", () => {
 
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { username: "2026-ADMIN-001" },
-      select: { id: true, email: true, isDeleted: true, mustChangePassword: true },
+      select: { id: true, email: true, isDeleted: true, cutOffAt: true, mustChangePassword: true },
     });
     expect(mocks.signInEmail).toHaveBeenCalledWith({
       email: "admin@example.com",
@@ -108,6 +108,7 @@ describe("loginAction", () => {
   it.each([
     ["unknown Username", null, { error: null }],
     ["Deleted User", { id: "d", email: "deleted@example.com", isDeleted: true, mustChangePassword: false }, { error: null }],
+    ["Disabled User", { id: "x", email: "cut@example.com", isDeleted: false, cutOffAt: new Date(Date.now() - 1000), mustChangePassword: false }, { error: null }],
     ["wrong password", { id: "w", email: "admin@example.com", isDeleted: false, mustChangePassword: false }, { error: { message: "invalid" } }],
   ])("returns the same error for a %s", async (_case, user, signInResult) => {
     mocks.findUnique.mockResolvedValue(user);

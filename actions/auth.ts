@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { isRefused } from "@/lib/access-cutoff/rule";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
 import { resetLinkParams, verifyResetLinkEmail } from "@/lib/auth/reset-link";
 import { auth } from "@/lib/auth/server";
@@ -65,16 +66,16 @@ export async function loginAction(
   // Users sign in with their Username; Neon Auth signs in with the linked Email.
   const user = await prisma.user.findUnique({
     where: { username: parsed.data.username.toUpperCase() },
-    select: { id: true, email: true, isDeleted: true, mustChangePassword: true },
+    select: { id: true, email: true, isDeleted: true, cutOffAt: true, mustChangePassword: true },
   });
 
-  // Same message for unknown, Deleted and wrong-password so a Username can't be probed.
-  if (!user || user.isDeleted) {
+  // Same message for unknown, Deleted, Disabled and wrong-password so a Username can't be probed.
+  if (!user || isRefused(user, new Date())) {
     await recordAuditEvent({
       action: "auth.login",
       outcome: "FAILURE",
       targetUserId: user?.id,
-      detail: user ? "Deleted User" : "Unknown Username",
+      detail: user ? "Deleted or Disabled User" : "Unknown Username",
     });
     return INVALID_CREDENTIALS;
   }

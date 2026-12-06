@@ -156,6 +156,8 @@ const CATALOG: Record<AuditAction, { action: string; label: string }> = {
   "user.access_update": { action: "access_grant.granted", label: "Updated User access" },
   "access.grant": { action: "access_grant.granted", label: "Granted Module access" },
   "access.revoke": { action: "access_grant.revoked", label: "Revoked Module access" },
+  "user.access_cutoff_requested": { action: "user.access_cutoff_requested", label: "Requested access cut-off" },
+  "user.access_cutoff_withdrawn": { action: "user.access_cutoff_withdrawn", label: "Withdrew access cut-off" },
   "integration.authorize": { action: "system.handoff_authorized", label: "Authorized a System sign-in" },
   "integration.exchange": { action: "system.handoff_exchanged", label: "Exchanged a System sign-in code" },
   "integration.validate": { action: "system.handoff_denied", label: "Denied a System request" },
@@ -360,7 +362,8 @@ export function createAuditClient(config: ClientConfig): AuditClient {
         const names = await describeUsers(config.users, [...new Set(ids)], config.timeoutMs ?? DEFAULT_TIMEOUT_MS);
         const person = (id: string) => ({ type: PORTAL_USER_ACTOR, id, display_name: names.get(id) ?? id });
 
-        const actor = event.actorId ? person(event.actorId) : ANONYMOUS_ACTOR;
+        const actor = event.systemActor ? { type: "system", id: event.systemActor.id, display_name: event.systemActor.name }
+          : event.actorId ? person(event.actorId) : ANONYMOUS_ACTOR;
         const targetUser = event.targetUserId ? person(event.targetUserId) : null;
 
         const body = JSON.stringify({
