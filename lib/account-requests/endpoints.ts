@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { parseBasicCredentials } from "../integrations/basic";
-import { hashToken, safeEqual } from "../integrations/tokens";
+import { authenticateHrms } from "../integrations/hrms-auth";
 import type { Notifier } from "../notifications/notifications";
 
 const text = z.string().trim().min(1).max(250);
@@ -32,13 +31,7 @@ export type AccountRequestPorts = {
 const headers = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
 
-async function authenticate(request: Request, ports: AccountRequestPorts) {
-  const credentials = parseBasicCredentials(request.headers.get("authorization"));
-  // Only HRMS may submit personal data or enumerate the cross-System access matrix.
-  if (credentials?.name !== "HRMS") return null;
-  const system = await ports.findSystemByName(credentials.name);
-  return system?.backendSecretHash && safeEqual(hashToken(credentials.secret), system.backendSecretHash) ? system : null;
-}
+const authenticate = (request: Request, ports: AccountRequestPorts) => authenticateHrms(request, ports.findSystemByName);
 
 export async function handleAccountRequest(request: Request, ports: AccountRequestPorts): Promise<Response> {
   try {

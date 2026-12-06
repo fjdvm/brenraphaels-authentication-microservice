@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isRefused } from "@/lib/access-cutoff/rule";
 import { prisma } from "@/lib/db/prisma";
 
 export type AccessibleSystem = {
@@ -26,7 +27,7 @@ export async function listAccessibleSystems(userId: string): Promise<AccessibleS
     where: { userId, module: { retiredAt: null } },
     select: {
       revokedAt: true,
-      user: { select: { isDeleted: true } },
+      user: { select: { isDeleted: true, cutOffAt: true } },
       module: {
         select: {
           id: true,
@@ -46,9 +47,10 @@ export async function listAccessibleSystems(userId: string): Promise<AccessibleS
     },
   });
 
+  const now = new Date();
   const systems = new Map<string, { system: (typeof grants)[number]["module"]["system"]; modules: Map<string, string> }>();
   for (const { revokedAt, user, module } of grants) {
-    if (revokedAt === null && !user.isDeleted) {
+    if (revokedAt === null && !isRefused(user, now)) {
       const entry = systems.get(module.system.id) ?? { system: module.system, modules: new Map<string, string>() };
       entry.modules.set(module.id, module.name);
       systems.set(module.system.id, entry);

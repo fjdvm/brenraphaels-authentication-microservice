@@ -1,0 +1,49 @@
+import { Prisma } from "@prisma/client";
+import type { CutOffReason } from "./rule";
+
+type Database = { query<T>(sql: Prisma.Sql): Promise<T[]> };
+
+export type CutOffUser = { id: string; isDeleted: boolean; cutOffAt: Date | null; isAdministrator: boolean };
+export type CutOffStore = {
+  findSystemByName(name: string): Promise<{ id: string; backendSecretHash: string | null } | null>;
+  /** The User behind an Account request reference first, then the work email (case-insensitive). */
+  findUser(systemId: string, reference: string | undefined, workEmail: string): Promise<CutOffUser | null>;
+  /**
+   * Sets the cut-off unless the User is Deleted, already disabled, or the last working Administrator. The last-Administrator
+   * check is in the same statement, so two concurrent calls cannot cut off both. Returns the stored moment, or null if nothing changed.
+   */
+  setCutOff(userId: string, moment: Date, now: Date, reason: CutOffReason, requestedBy: string): Promise<Date | null>;
+};
+
+const SELECT_USER = Prisma.sql`SELECT u.id, u."isDeleted", u."cutOffAt", r."isAdministrator" FROM "User" u JOIN "Role" r ON r.id = u."roleId"`;
+
+/** Parameterized SQL is shared by the real Portal database and the in-memory Postgres tests. */
+export function createCutOffStore(db: Database): CutOffStore {
+  return {
+    async findSystemByName(name) {
+      const rows = await db.query<{ id: string; backendSecretHash: string | null }>(Prisma.sql`
+        SELECT id, "backendSecretHash" FROM "System" WHERE name = ${name}`);
+      return rows[0] ?? null;
+    },
+    async findUser(systemId, reference, workEmail) {
+      if (reference) {
+        const byReference = await db.query<CutOffUser>(Prisma.sql`${SELECT_USER}
+          JOIN "AccountRequest" a ON a."createdUserId" = u.id
+          WHERE a."sourceSystemId" = ${systemId} AND a.reference = ${reference}`);
+        if (byReference[0]) return byReference[0];
+      }
+      const byEmail = await db.query<CutOffUser>(Prisma.sql`${SELECT_USER} WHERE lower(u.email) = lower(${workEmail})`);
+      return byEmail[0] ?? null;
+    },
+    async setCutOff(userId, moment, now, reason, requestedBy) {
+      const rows = await db.query<{ cutOffAt: Date }>(Prisma.sql`
+        UPDATE "User" u SET "cutOffAt" = ${moment}, "cutOffReason" = ${reason}, "cutOffRequestedBy" = ${requestedBy}
+        WHERE u.id = ${userId} AND NOT u."isDeleted" AND (u."cutOffAt" IS NULL OR u."cutOffAt" > ${now})
+          AND (NOT (SELECT "isAdministrator" FROM "Role" WHERE id = u."roleId") OR EXISTS (
+            SELECT 1 FROM "User" o JOIN "Role" ro ON ro.id = o."roleId"
+            WHERE o.id <> u.id AND ro."isAdministrator" AND NOT o."isDeleted" AND (o."cutOffAt" IS NULL OR o."cutOffAt" > ${now})))
+        RETURNING "cutOffAt"`);
+      return rows[0]?.cutOffAt ?? null;
+    },
+  };
+}

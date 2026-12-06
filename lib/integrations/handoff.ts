@@ -37,7 +37,7 @@ export type IntegrationSessionRecord = {
 export type HandoffPorts = {
   findSystemByName(name: string): Promise<RegisteredSystem | null>;
   /** True only for a non-Deleted User who has already replaced their Temporary password. */
-  isUserEligible(userId: string): Promise<boolean>;
+  isUserEligible(userId: string, now?: Date): Promise<boolean>;
   /** True when the User holds at least one active Module AccessGrant in the System. */
   hasActiveGrantInSystem(userId: string, systemId: string): Promise<boolean>;
   /** Fresh (uncached) check that the original central session still exists and is unexpired. */
@@ -143,7 +143,7 @@ export async function authorizeHandoff(
   const { system, redirectUri, state, codeChallenge } = validated;
 
   if (
-    !(await ports.isUserEligible(subject.userId)) ||
+    !(await ports.isUserEligible(subject.userId, ports.now())) ||
     !(await ports.hasActiveGrantInSystem(subject.userId, system.id))
   ) {
     return { ...handoffFailure("access_denied"), system };
@@ -222,7 +222,7 @@ export async function exchangeCode(
   }
 
   if (
-    !(await ports.isUserEligible(code.userId)) ||
+    !(await ports.isUserEligible(code.userId, now)) ||
     !(await ports.hasActiveGrantInSystem(code.userId, system.id))
   ) {
     return { ...handoffFailure("access_denied"), system };

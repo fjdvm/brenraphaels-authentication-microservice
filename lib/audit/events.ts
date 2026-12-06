@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = [
   "payment_account.reactivate",
   "payment_account.qr_replace",
   "payment_account.qr_remove",
+  "user.access_cutoff_requested",
+  "user.access_cutoff_withdrawn",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -35,6 +37,8 @@ export type AuditEventInput = {
   /** Only set when the actor was authenticated; leave undefined for an unknown identity. */
   actorId?: string | null;
   targetUserId?: string | null;
+  /** Set when a System, not a signed-in User, did it (HRMS cutting access). Wins over actorId. */
+  systemActor?: { id: string; name: string };
   /** Short human-readable context. Never pass credentials; common secret shapes are redacted as a backstop. */
   detail?: string | null;
 };
