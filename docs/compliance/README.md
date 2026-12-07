@@ -10,8 +10,8 @@
 | --- | --- |
 | [matrix.md](matrix.md) | One row per obligation: the control, the system and repository, the evidence, the status, the owner, the date last checked and, for Partial and Gap rows, the ticket |
 | [processors.md](processors.md) | The third parties that handle personal data and what each receives |
-
-The data-leak runbook and the drill checklist come with ticket #359 and are linked here once they exist.
+| [leak-runbook.md](leak-runbook.md) | What to do in the first days after a suspected data leak: roles, the 72-hour clock, containment, evidence, notices |
+| [leak-drill.md](leak-drill.md) | One-page checklist to rehearse the first hour and the notices, with a place to record failures |
 
 ## Systems covered
 
