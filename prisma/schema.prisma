@@ -104,6 +104,15 @@ model UsernameSequence {
   lastNumber Int
 }
 
+/// Attempt limit counter (ticket #372). `key` is sha256 of scope and value; no raw address, Username or Email.
+model AuthAttemptCounter {
+  key             String   @id
+  count           Int
+  windowStartedAt DateTime @db.Timestamptz(3)
+
+  @@index([windowStartedAt])
+}
+
 model AccessGrant {
   id            String    @id @default(cuid())
   userId        String
