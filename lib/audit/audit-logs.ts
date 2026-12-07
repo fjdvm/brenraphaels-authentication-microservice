@@ -160,6 +160,7 @@ const CATALOG: Record<AuditAction, { action: string; label: string }> = {
   "access.revoke": { action: "access_grant.revoked", label: "Revoked Module access" },
   "user.access_cutoff_requested": { action: "user.access_cutoff_requested", label: "Requested access cut-off" },
   "user.access_cutoff_withdrawn": { action: "user.access_cutoff_withdrawn", label: "Withdrew access cut-off" },
+  "users.anonymize_run": { action: "users.anonymized", label: "Anonymized deleted Users" },
   "integration.authorize": { action: "system.handoff_authorized", label: "Authorized a System sign-in" },
   "integration.exchange": { action: "system.handoff_exchanged", label: "Exchanged a System sign-in code" },
   "integration.validate": { action: "system.handoff_denied", label: "Denied a System request" },
