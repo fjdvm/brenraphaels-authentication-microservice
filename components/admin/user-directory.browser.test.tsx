@@ -28,11 +28,26 @@ const actions = {
   resend: vi.fn(async () => ({ status: "success" as const, message: "Sent" })),
   remove: vi.fn(async () => ({ error: null })),
   restore: vi.fn(async () => ({ error: null })),
+  liftDisable: vi.fn(async () => ({ error: null })),
 };
 
 function renderDirectory(canWrite = true) {
   render(<UserDirectory actions={actions} signedInUserId="u1" canWrite={canWrite} users={[admin, ceo, staff, deleted]} />);
 }
+
+const DAY = 86_400_000;
+const disabledUser = user({
+  id: "u5", username: "2026-RS-005", firstName: "Rey", lastName: "Santos",
+  cutOff: { at: new Date(Date.now() - DAY).toISOString(), reason: "Resigned" },
+});
+const scheduledUser = user({
+  id: "u6", username: "2026-TG-006", firstName: "Tess", lastName: "Garcia",
+  cutOff: { at: "2099-12-31T15:59:00.000Z", reason: "Terminated" },
+});
+const deletedDisabled = user({
+  id: "u7", username: "2026-DD-007", firstName: "Dan", lastName: "Dee", status: "Deleted",
+  cutOff: { at: new Date(Date.now() - DAY).toISOString(), reason: "AWOL" },
+});
 
 const rows = () => screen.getAllByRole("row").slice(1);
 const row = (username: string) => screen.getByRole("row", { name: new RegExp(username) });
@@ -117,5 +132,53 @@ describe("UserDirectory", () => {
     expect(rows().map((entry) => entry.textContent)).toEqual([expect.stringContaining("2026-FM-003")]);
     await events.click(screen.getByRole("tab", { name: "Deleted 1" }));
     expect(screen.getByText("No users match these filters.")).toBeTruthy();
+  });
+
+  describe("access cut-off", () => {
+    function renderWith(canWrite = true) {
+      render(<UserDirectory actions={actions} signedInUserId="u1" canWrite={canWrite} users={[admin, disabledUser, scheduledUser, deletedDisabled]} />);
+    }
+
+    it("shows the Disabled badge with its reason, and the Access ends line while a cut-off is scheduled", () => {
+      renderWith();
+
+      expect(within(row("2026-RS-005")).getByText("Disabled · Resigned")).toBeTruthy();
+      expect(within(row("2026-RS-005")).queryByText(/Access ends/)).toBeNull();
+      expect(within(row("2026-TG-006")).getByText("Access ends 31 Dec 2099, 11:59 PM")).toBeTruthy();
+      expect(within(row("2026-TG-006")).queryByText(/Disabled/)).toBeNull();
+      expect(within(row("2026-ADMIN-001")).queryByText(/Disabled|Access ends/)).toBeNull();
+    });
+
+    it("hides Resend credentials and Restore while the User is Disabled", () => {
+      renderWith();
+
+      expect(within(row("2026-RS-005")).queryByRole("button", { name: /resend/i })).toBeNull();
+      expect(within(row("2026-DD-007")).queryByRole("button", { name: /restore/i })).toBeNull();
+      // A scheduled cut-off has not disabled anyone yet.
+      expect(within(row("2026-TG-006")).getByRole("button", { name: /resend credentials/i })).toBeTruthy();
+    });
+
+    it("asks for confirmation before lifting, then lifts for the Administrator", async () => {
+      const events = userEvent.setup();
+      actions.liftDisable.mockClear();
+      renderWith();
+
+      await events.click(within(row("2026-RS-005")).getByRole("button", { name: /lift disable for 2026-RS-005/i }));
+      expect(actions.liftDisable).not.toHaveBeenCalled();
+
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("Lift disable for Rey Santos?")).toBeTruthy();
+      await events.click(within(dialog).getByRole("button", { name: "Lift disable" }));
+
+      expect(actions.liftDisable).toHaveBeenCalledWith("u5");
+    });
+
+    it("gives a CEO the badges and the line but no control", () => {
+      renderWith(false);
+
+      expect(within(row("2026-RS-005")).getByText("Disabled · Resigned")).toBeTruthy();
+      expect(within(row("2026-TG-006")).getByText(/Access ends/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /lift disable/i })).toBeNull();
+    });
   });
 });

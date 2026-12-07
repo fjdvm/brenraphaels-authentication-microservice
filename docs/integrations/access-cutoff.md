@@ -35,3 +35,7 @@ Set, replace and withdraw are Audit Events (`user.access_cutoff_requested`, `use
 ## Migration
 
 `20261206000000_user_access_cutoff` is additive and nullable. Apply it before deploying code that reads `cutOffAt`.
+
+## Administrators lifting a cut-off by hand
+
+For a User HRMS cannot reach, an Administrator (Full access) can lift a disable or a scheduled cut-off from User management or the User's access dialog. It confirms first, clears the stored moment (nothing else about the User changes) and logs `user.access_cutoff_lifted` with the Administrator as actor. A CEO sees the Disabled badge, the reason and the "Access ends" line (Manila time) but no control; the server action refuses them with 403 (ADR-0006) and the lift itself re-checks Full access. Resend credentials and Restore are hidden while a User is Disabled.

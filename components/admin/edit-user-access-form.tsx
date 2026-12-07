@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState, type SyntheticEvent } from "react";
 import { toast } from "sonner";
 
+import { AccessCutOffStatus } from "@/components/admin/access-cut-off-status";
+import { LiftDisableButton } from "@/components/admin/lift-disable-button";
 import { ModuleAccessMatrix } from "@/components/admin/module-access-matrix";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { describeCutOff, type CutOffView } from "@/lib/access-cutoff/display";
 import type { SelectableSystem } from "@/lib/admin/module-selection";
 import {
   initialEditUserAccessFormState,
@@ -18,6 +21,8 @@ import { uiLabel } from "@/lib/utils/ui-label";
 import { useReportLoading } from "@/hooks/use-loading-bar";
 
 type EditUserAccessFormProps = {
+  /** Lifts a disable or a scheduled cut-off from this dialog; the dialog only opens for Full access. */
+  liftDisable: (userId: string) => Promise<{ error: string | null }>;
   action: (previous: EditUserAccessFormState, formData: FormData) => Promise<EditUserAccessFormState>;
   user: {
     id: string;
@@ -27,6 +32,7 @@ type EditUserAccessFormProps = {
     lastName: string;
     username: string;
     isDeleted: boolean;
+    cutOff: CutOffView | null;
   };
   roles: { id: string; name: string }[];
   systems: SelectableSystem[];
@@ -38,7 +44,7 @@ const USER_MANAGEMENT = "/admin/users";
  * Figma "Portal · Edit access dialog", open over User management. Closing it returns there.
  * The Role picker is not in the Figma frame; it keeps the Administrator's ability to change a Role.
  */
-export function EditUserAccessForm({ action, user, roles, systems }: EditUserAccessFormProps) {
+export function EditUserAccessForm({ action, liftDisable, user, roles, systems }: EditUserAccessFormProps) {
   const router = useRouter();
   const [settled, formAction, isPending] = useActionState(async (previous: EditUserAccessFormState, formData: FormData) => {
     const result = await action(previous, formData);
@@ -57,6 +63,8 @@ export function EditUserAccessForm({ action, user, roles, systems }: EditUserAcc
   // Changing the Role deliberately leaves the checkboxes alone: only grants decide access.
   const [moduleIds, setModuleIds] = useState(user.activeModuleIds);
   const { fieldErrors } = state;
+  const now = new Date();
+  const cutOff = describeCutOff(user.cutOff, now);
   const savedRoleName = roles.find((role) => role.id === user.roleId)?.name;
 
   function close() {
@@ -98,6 +106,18 @@ export function EditUserAccessForm({ action, user, roles, systems }: EditUserAcc
           <form className="flex min-h-0 flex-col" noValidate onSubmit={handleSubmit}>
             <input name="userId" type="hidden" value={user.id} />
             <DialogBody className="flex flex-col gap-3.5">
+              {cutOff ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-badge-danger px-4 py-3" role="status">
+                  <AccessCutOffStatus cutOff={user.cutOff} now={now} />
+                  <LiftDisableButton
+                    action={liftDisable}
+                    disabled={cutOff.state === "disabled"}
+                    name={`${user.firstName} ${user.lastName}`}
+                    userId={user.id}
+                    username={user.username}
+                  />
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <label className="text-[13px] font-medium text-field-label" htmlFor="roleId">
                   Role
