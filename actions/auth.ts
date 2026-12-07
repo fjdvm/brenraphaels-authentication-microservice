@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 
 import { isRefused } from "@/lib/access-cutoff/rule";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
+import { attemptRules, tooManyAttemptsMessage } from "@/lib/auth/attempt-limit";
+import { attemptLimiter } from "@/lib/auth/attempt-limit.server";
+import { clientAddress } from "@/lib/auth/client-address.server";
 import { createNeonAuthCredentialIssuer } from "@/lib/auth/identity-provisioner";
 import { resetLinkParams, verifyResetLinkEmail } from "@/lib/auth/reset-link";
 import { auth } from "@/lib/auth/server";
@@ -64,6 +67,27 @@ export async function loginAction(
     return INVALID_CREDENTIALS;
   }
 
+  // Attempt limit (ticket #372): counted and decided before any lookup, so a refused
+  // attempt never tries the password. A successful sign-in gives its attempt back.
+  const rules = attemptRules.login({ address: await clientAddress(), username: parsed.data.username });
+  const { decision, counts } = await attemptLimiter.attempt([rules.address, rules.pair, rules.username]);
+  if (!decision.allowed) {
+    await recordAuditEvent({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
+    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
+  }
+
+  const refuse = async (userId?: string): Promise<FormState> => {
+    if (counts.get("login-username") === rules.username.max) {
+      await recordAuditEvent({
+        action: "auth.login",
+        outcome: "FAILURE",
+        targetUserId: userId,
+        detail: "Many failed sign-ins for this Username",
+      });
+    }
+    return INVALID_CREDENTIALS;
+  };
+
   // Users sign in with their Username; Neon Auth signs in with the linked Email.
   const user = await prisma.user.findUnique({
     where: { username: parsed.data.username.toUpperCase() },
@@ -78,7 +102,7 @@ export async function loginAction(
       targetUserId: user?.id,
       detail: user ? "Deleted or Disabled User" : "Unknown Username",
     });
-    return INVALID_CREDENTIALS;
+    return refuse(user?.id);
   }
 
   const { error } = await auth.signIn.email({
@@ -94,8 +118,11 @@ export async function loginAction(
       targetUserId: user.id,
       detail: "Incorrect password",
     });
-    return INVALID_CREDENTIALS;
+    return refuse(user.id);
   }
+
+  await attemptLimiter.clear(rules.pair);
+  await attemptLimiter.release([rules.address, rules.username]);
 
   await recordAuditEvent({
     action: "auth.login",
@@ -213,6 +240,24 @@ export async function forgotPasswordAction(
   }
 
   const { email } = parsed.data;
+  const reply: FormState = {
+    error: null,
+    message:
+      "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
+  };
+
+  // Attempt limit (ticket #372). The per-Email limit is silent: the usual reply, no email.
+  const rules = attemptRules.forgot({ address: await clientAddress(), email });
+  const byAddress = await attemptLimiter.attempt([rules.address]);
+  if (!byAddress.decision.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+    return { error: tooManyAttemptsMessage(byAddress.decision.retryAfterSeconds) };
+  }
+  if (!(await attemptLimiter.attempt([rules.email])).decision.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+    return reply;
+  }
+
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true, isDeleted: true },
@@ -248,11 +293,7 @@ export async function forgotPasswordAction(
     });
   }
 
-  return {
-    error: null,
-    message:
-      "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
-  };
+  return reply;
 }
 
 export async function resetPasswordAction(
@@ -271,6 +312,14 @@ export async function resetPasswordAction(
 
   if (!parsed.success) {
     return { error: firstError(parsed.error) };
+  }
+
+  // Attempt limit (ticket #372): counted and decided before the token is looked up or tried.
+  const { address: perAddress } = attemptRules.reset({ address: await clientAddress() });
+  const { decision } = await attemptLimiter.attempt([perAddress]);
+  if (!decision.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
+    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
   }
 
   const tokenUser = await getResetTokenUser(parsed.data.token);
