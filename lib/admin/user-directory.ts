@@ -1,3 +1,4 @@
+import type { CutOffView } from "@/lib/access-cutoff/display";
 import { SUPER_ADMIN_ROLE_NAME } from "@/lib/seed-data";
 
 export type UserStatus = "Active" | "Awaiting first login" | "Deleted";
@@ -14,6 +15,8 @@ export type ManagedUser = {
   status: UserStatus;
   /** Whether the User has yet to sign in; a restored User returns to Awaiting first login. */
   mustChangePassword: boolean;
+  /** HRMS's cut-off, set while the User is scheduled to be or already is Disabled. */
+  cutOff?: CutOffView | null;
 };
 
 /** A Delete or Restore the Administrator has asked for, to show before the server confirms it. */

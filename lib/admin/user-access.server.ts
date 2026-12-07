@@ -1,5 +1,6 @@
 import "server-only";
 
+import { toCutOffView, type CutOffView } from "@/lib/access-cutoff/display";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
 import { prisma } from "@/lib/db/prisma";
 import { managementBlocked } from "./management-module.server";
@@ -17,6 +18,7 @@ export type UserAccessDetails = {
   isDeleted: boolean;
   /** Modules with an active AccessGrant right now. */
   activeModuleIds: string[];
+  cutOff: CutOffView | null;
 };
 
 export async function loadUserAccess(userId: string): Promise<UserAccessDetails | null> {
@@ -30,6 +32,8 @@ export async function loadUserAccess(userId: string): Promise<UserAccessDetails 
       email: true,
       roleId: true,
       isDeleted: true,
+      cutOffAt: true,
+      cutOffReason: true,
       accessGrants: { where: { revokedAt: null }, select: { moduleId: true } },
     },
   });
@@ -38,9 +42,9 @@ export async function loadUserAccess(userId: string): Promise<UserAccessDetails 
     return null;
   }
 
-  const { accessGrants, ...details } = user;
+  const { accessGrants, cutOffAt, cutOffReason, ...details } = user;
 
-  return { ...details, activeModuleIds: accessGrants.map((grant) => grant.moduleId) };
+  return { ...details, activeModuleIds: accessGrants.map((grant) => grant.moduleId), cutOff: toCutOffView(cutOffAt, cutOffReason) };
 }
 
 export const prismaAccessStore: AccessStore = {

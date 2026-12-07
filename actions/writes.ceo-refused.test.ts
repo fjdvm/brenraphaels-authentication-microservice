@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   lifecycle: vi.fn(),
   resend: vi.fn(),
   access: vi.fn(),
+  lift: vi.fn(),
   requestWrite: vi.fn(),
 }));
 
@@ -29,8 +30,10 @@ vi.mock("@/lib/cache/portal-reads", () => ({ invalidatePortalReads: vi.fn() }));
 vi.mock("@/lib/admin/user-provisioning.server", () => ({ createProductionProvisioningPorts: mocks.provisioning }));
 vi.mock("@/lib/admin/user-lifecycle.server", () => ({ createProductionLifecyclePorts: mocks.lifecycle }));
 vi.mock("@/lib/admin/credential-resend.server", () => ({ createProductionResendPorts: mocks.resend }));
+vi.mock("@/lib/access-cutoff/lift.server", () => ({ createProductionLiftPorts: mocks.lift }));
 vi.mock("@/lib/admin/user-access.server", () => ({ createProductionAccessPorts: mocks.access }));
 
+import { liftCutOffAction } from "./access-cutoff";
 import {
   createUserAction,
   deleteUserAction,
@@ -73,6 +76,7 @@ describe("a CEO is refused every User and Account request write", () => {
     ["update access", () => updateUserAccessAction({ error: null, saved: false, fieldErrors: {} }, form())],
     ["delete", () => deleteUserAction({ error: null }, form())],
     ["restore", () => restoreUserAction({ error: null }, form())],
+    ["lift a disable", () => liftCutOffAction("u-2")],
     ["resend credentials", () => resendCredentialsAction("u-2")],
     ["mark a request Seen", () => seeAccountRequestAction("r-1")],
     ["create an account from a request", () => createRequestUserAction("r-1", { error: null, fieldErrors: {} }, form())],
@@ -84,7 +88,7 @@ describe("a CEO is refused every User and Account request write", () => {
     asRole("CEO");
 
     await expect(write()).rejects.toThrow("forbidden:403");
-    for (const port of [mocks.provisioning, mocks.lifecycle, mocks.resend, mocks.access, mocks.requestWrite]) {
+    for (const port of [mocks.provisioning, mocks.lifecycle, mocks.resend, mocks.access, mocks.lift, mocks.requestWrite]) {
       expect(port).not.toHaveBeenCalled();
     }
   });

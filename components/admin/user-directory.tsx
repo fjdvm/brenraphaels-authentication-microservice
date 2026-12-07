@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
+import { AccessCutOffStatus } from "@/components/admin/access-cut-off-status";
+import { LiftDisableButton } from "@/components/admin/lift-disable-button";
 import { ResendCredentialsButton } from "@/components/admin/resend-credentials-button";
 import { UserLifecycleButton } from "@/components/admin/user-lifecycle-button";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +28,7 @@ import {
 } from "@/lib/admin/user-directory";
 import type { ResendOutcome } from "@/lib/admin/user-form-state";
 import type { LifecycleFormState } from "@/lib/admin/user-lifecycle-state";
+import { describeCutOff } from "@/lib/access-cutoff/display";
 import { SUPER_ADMIN_ROLE_NAME } from "@/lib/seed-data";
 import { cn } from "@/lib/utils/cn";
 import { uiLabel } from "@/lib/utils/ui-label";
@@ -42,6 +45,8 @@ type Props = {
     resend: (userId: string) => Promise<ResendOutcome>;
     remove: LifecycleAction;
     restore: LifecycleAction;
+    /** Lifts a disable or a scheduled cut-off; offered only with Full access. */
+    liftDisable: (userId: string) => Promise<LifecycleFormState>;
   };
 };
 
@@ -75,6 +80,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
   const [status, setStatus] = useState<"" | UserStatus>("");
   const [sort, setSort] = useState<UserSort>("name-asc");
 
+  const now = new Date();
   const summary = summarizeUsers(users);
   const shown = sortUsers(filterUsers(users, { tab, query, role, status }), sort);
   const refusedUser = refusal && users.find((user) => user.id === refusal.change.userId);
@@ -181,6 +187,8 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
             <tbody>
               {shown.map((user) => {
                 const isDeleted = user.status === "Deleted";
+                const cutOff = describeCutOff(user.cutOff, now);
+                const isDisabled = cutOff?.state === "disabled";
                 const canDelete = !isDeleted && user.id !== signedInUserId && user.roleName !== SUPER_ADMIN_ROLE_NAME;
 
                 return (
@@ -203,6 +211,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
                       <Badge className="whitespace-nowrap" variant={STATUS_BADGE[user.status]}>
                         {user.status}
                       </Badge>
+                      <AccessCutOffStatus cutOff={user.cutOff} now={now} />
                     </td>
                     <td className="py-3.5">
                       {canWrite ? (
@@ -213,7 +222,16 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
                               Access
                             </Link>
                           </Button>
-                          {isDeleted ? (
+                          {cutOff ? (
+                            <LiftDisableButton
+                              action={actions.liftDisable}
+                              disabled={isDisabled}
+                              name={`${user.firstName} ${user.lastName}`}
+                              userId={user.id}
+                              username={user.username}
+                            />
+                          ) : null}
+                          {isDisabled ? null : isDeleted ? (
                             <UserLifecycleButton
                               mode="restore"
                               onConfirm={(userId) => change("restored", userId)}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { deleteUserAction, resendCredentialsAction, restoreUserAction } from "@/actions/users";
+import { liftCutOffAction } from "@/actions/access-cutoff";
 import { CreatedUserToast } from "@/components/admin/created-user-toast";
 import { UserDirectory } from "@/components/admin/user-directory";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ export async function UserManagementScreen({ administratorId, roleName, canWrite
 
       <UserDirectory
         canWrite={canWrite}
-        actions={{ resend: resendCredentialsAction, remove: deleteUserAction, restore: restoreUserAction }}
+        actions={{ resend: resendCredentialsAction, remove: deleteUserAction, restore: restoreUserAction, liftDisable: liftCutOffAction }}
         signedInUserId={administratorId}
         users={users}
       />
