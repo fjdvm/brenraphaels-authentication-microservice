@@ -84,6 +84,10 @@ _Avoid_: Reset password, forgot password (that is the User-initiated flow below)
 The User-initiated way to regain access: from the login page a User asks for a reset, and a time-limited link is emailed to their Email, through which they set a new password themselves. Distinct from Resend credentials, where an Administrator issues the new password. Completing it leaves the User Active, not Awaiting first login.
 _Avoid_: Resend credentials, Temporary password.
 
+**Attempt limit**:
+How many failed sign-ins or Forgot password requests the Portal accepts from one address, or from one address for one Username, within a window before it refuses with "Too many attempts" and records that as an Audit Event. It never refuses a Username for everyone, so nobody can lock a real User out; many failures on one Username only add a warning to the System Logs.
+_Avoid_: Lockout, locked user (a User whose access is cut off is Disabled, below).
+
 **Deleted User**:
 A User an Administrator has removed, but who is retained rather than erased: unable to log in, while their Username, Email, and full AccessGrant history stay intact for audit purposes. If the same person needs the portal again, their existing User is restored — a Username or Email is never reissued to a different person.
 _Avoid_: Removed user. (A Deactivated, or Disabled, User is a different thing, below.)
