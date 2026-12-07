@@ -38,6 +38,17 @@ export const changePasswordSchema = z
     path: ["password"],
   });
 
+/** First-login password change: the session already proved the Temporary password. */
+export const setFirstPasswordSchema = z
+  .object({
+    password: newPassword,
+    confirmation: z.string(),
+  })
+  .refine((value) => value.password === value.confirmation, {
+    message: "The new passwords don't match.",
+    path: ["confirmation"],
+  });
+
 export const resetPasswordSchema = z
   .object({
     token: z.string().min(1),

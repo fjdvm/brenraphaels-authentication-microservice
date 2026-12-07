@@ -33,16 +33,10 @@ export function ChangePasswordForm(returnRequest: ReturnRequestProps) {
     <form action={formAction} className={authFormClass}>
       <AuthHeading
         title="Change your password"
-        description="Enter the temporary password you were emailed, then choose a new one before continuing."
+        description="Choose a new password before continuing."
       />
       <ReturnRequestFields {...returnRequest} />
       <div className={authFieldsClass}>
-        <PasswordInput
-          autoComplete="current-password"
-          id="currentPassword"
-          label="Temporary password"
-          name="currentPassword"
-        />
         <PasswordInput
           autoComplete="new-password"
           id="password"

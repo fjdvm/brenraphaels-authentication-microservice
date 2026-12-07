@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isRefused } from "@/lib/access-cutoff/rule";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
+import { createNeonAuthCredentialIssuer } from "@/lib/auth/identity-provisioner";
 import { resetLinkParams, verifyResetLinkEmail } from "@/lib/auth/reset-link";
 import { auth } from "@/lib/auth/server";
 import { getResetTokenUser } from "@/lib/auth/reset-token.server";
@@ -16,11 +17,11 @@ import {
   withReturnIntent,
 } from "@/lib/integrations/return-intent";
 import {
-  changePasswordSchema,
   firstError,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  setFirstPasswordSchema,
 } from "@/lib/validations/auth";
 
 export type FormState = {
@@ -143,8 +144,7 @@ export async function changePasswordAction(
 ): Promise<FormState> {
   const user = await requirePasswordChangeUser();
 
-  const parsed = changePasswordSchema.safeParse({
-    currentPassword: formData.get("currentPassword"),
+  const parsed = setFirstPasswordSchema.safeParse({
     password: formData.get("password"),
     confirmation: formData.get("confirmation"),
   });
@@ -153,21 +153,28 @@ export async function changePasswordAction(
     return { error: firstError(parsed.error) };
   }
 
-  const { error } = await auth.changePassword({
-    currentPassword: parsed.data.currentPassword,
-    newPassword: parsed.data.password,
-    revokeOtherSessions: true,
-  });
+  // Signing in just proved the Temporary password, and a must-change session reaches
+  // nothing but this flow, so it isn't asked for again. Other devices are signed out;
+  // this one stays signed in.
+  try {
+    const { data } = await auth.getSession({ query: { disableCookieCache: "true" } });
+    if (!data?.user || !data.session) {
+      throw new Error("No central session");
+    }
 
-  if (error) {
+    await createNeonAuthCredentialIssuer().replacePassword(data.user.id, parsed.data.password, {
+      keepSessionId: data.session.id,
+    });
+  } catch (error) {
+    console.error("Failed to set the first password:", error instanceof Error ? error.name : "unknown");
     await recordAuditEvent({
       action: "auth.password_change",
       outcome: "FAILURE",
       actorId: user.id,
       targetUserId: user.id,
-      detail: "Current password incorrect",
+      detail: "Password could not be saved",
     });
-    return { error: "Your current password is incorrect." };
+    return { error: "Your password couldn't be saved. Try again." };
   }
 
   await prisma.user.update({
