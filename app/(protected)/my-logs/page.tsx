@@ -7,12 +7,12 @@ import { MyLogsHeading } from "@/components/admin/page-headings";
 import { SystemLogsView } from "@/components/admin/system-logs-view";
 import { MemberActivityView } from "@/components/portal/member-activity-view";
 import { FigmaIcon } from "@/components/ui/figma-icon";
-import { listMemberActivity, listMemberActivityOptions, listMyLogEvents } from "@/lib/audit/audit-logs.server";
+import { listMemberActivity, listMyLogEvents } from "@/lib/audit/audit-logs.server";
 import { dayRangeBounds, defaultDayRange, type SystemLogsResult } from "@/lib/audit/system-logs-query";
 import { requirePortalUser } from "@/lib/auth/session";
 
 // Every User's own activity, across every Source. Administrators see it in the Admin shell (built from
-// the System logs design without the User column, Export, or the System, Action and Outcome filters,
+// the System logs design without the User column or Export, filtered by date and sorted only,
 // Spec#51); everyone else sees the Member "Activity log" frame (Ticket#295).
 export default async function MyLogsPage() {
   await connection();
@@ -43,10 +43,7 @@ export default async function MyLogsPage() {
     );
   }
 
-  const [initial, options] = await Promise.all([
-    listMemberActivity(bounds).then(toResult, failed),
-    listMemberActivityOptions().catch(() => null),
-  ]);
+  const initial = await listMemberActivity(bounds).then(toResult, failed);
 
   return (
     <main className="flex w-full flex-1 flex-col gap-5 bg-canvas px-4 pt-9 pb-7 sm:px-6 xl:px-40">
@@ -62,7 +59,7 @@ export default async function MyLogsPage() {
           </p>
         </div>
       </div>
-      <MemberActivityView defaultRange={defaultRange} initial={initial} load={loadMemberActivityAction} options={options} />
+      <MemberActivityView defaultRange={defaultRange} initial={initial} load={loadMemberActivityAction} />
     </main>
   );
 }

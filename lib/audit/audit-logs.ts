@@ -636,15 +636,3 @@ export async function readLastPasswordChange(
     return null;
   }
 }
-
-/** The System and Action names the Activity log's dropdowns offer; names only, no events. */
-export async function readMemberActivityOptions(
-  client: AuditClient,
-  viewer: { id: string } | null,
-): Promise<AuditFilterOptions> {
-  if (!viewer?.id) {
-    throw new Error("Activity log: sign in required");
-  }
-
-  return client.filterOptions();
-}

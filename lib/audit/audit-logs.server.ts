@@ -14,7 +14,6 @@ import {
   createAuditClient,
   readLastPasswordChange,
   readMemberActivity,
-  readMemberActivityOptions,
   readMyLogs,
   exportSystemLogs,
   readSystemLogOptions,
@@ -121,13 +120,9 @@ export async function listMyLogEvents(filters: AuditLogFilters): Promise<AuditLo
 }
 
 
-/** A non-administrative User's Activity log: own events, narrowed by System and Action. */
+/** A non-administrative User's Activity log: own events by date range. */
 export async function listMemberActivity(filters: AuditLogFilters): Promise<AuditLogPage> {
   return readMemberActivity(displayClient, await getPortalUser(), filters);
-}
-
-export async function listMemberActivityOptions(): Promise<AuditFilterOptions> {
-  return readMemberActivityOptions(displayClient, await getPortalUser());
 }
 
 /** The signed-in User's last successful password change; null when there is none or it can't be read. */
