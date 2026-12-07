@@ -29,6 +29,10 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { moduleLabel, sortModules, uiLabel } from "@/lib/utils/ui-label";
 import { useReportLoading } from "@/hooks/use-loading-bar";
+import { isSelectable } from "@/lib/account-requests/selection";
+import { AccountRequestSelectionBar } from "./account-request-selection-bar";
+import { BulkCreateDialog } from "./bulk-create-dialog";
+import { useRequestSelection } from "./use-request-selection";
 
 type Props = {
   heading: ReactNode;
@@ -109,6 +113,9 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
   const [sort, setSort] = useState<RequestSort>("newest");
   const searchId = useId();
   const clock = new Date(now);
+  const [bulkTargets, setBulkTargets] = useState<AccountRequestRow[] | null>(null);
+  const visible = requests ? queryRequests(requests, { tab, query, role, system, requester }, sort, systems) : [];
+  const selection = useRequestSelection(visible, canWrite);
 
   const headingBlock = (
     <div className="flex min-w-0 flex-col gap-1 leading-[normal]">{heading}</div>
@@ -130,7 +137,8 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
 
   const summary = summarizeRequests(requests, clock);
   const counts = tabCounts(requests);
-  const shown = queryRequests(requests, { tab, query, role, system, requester }, sort, systems);
+  const shown = visible;
+  const selectedRequests = shown.filter((request) => selection.selected.has(request.id));
   const filtering = Boolean(query.trim() || role || system || requester);
   const distinct = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
   const roles = distinct(requests.map((request) => request.roleName));
@@ -174,6 +182,9 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
           count: entry.value === "all" ? undefined : counts[entry.value],
         }))}
       >
+        {selection.selected.size > 0 ? (
+          <AccountRequestSelectionBar selected={selection.selected} roleNames={selectedRequests.map((request) => request.roleName)} busy={busy} onCreate={() => setBulkTargets(selectedRequests)} onClear={selection.clear} />
+        ) : (
         <div className="flex flex-wrap items-center gap-3">
           <label className={cn(field, "w-full focus-within:ring-2 focus-within:ring-ring sm:w-60")} htmlFor={searchId}>
             <Search aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
@@ -192,6 +203,7 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
           <FilterSelect label="Requested by" onChange={setRequester} value={requester} options={[{ value: "", label: "All requesters" }, ...requesters.map((name) => ({ value: name, label: name }))]} />
           <FilterSelect label="Sort" onChange={(value) => setSort(value as RequestSort)} value={sort} options={SORTS} />
         </div>
+        )}
       </StatusTabs>
 
       {shown.length === 0 ? (
@@ -207,6 +219,11 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
           <table className="w-full min-w-190 table-fixed text-left leading-[normal]">
             <thead className="text-xs font-medium text-on-surface-variant">
               <tr className="border-b border-table-divider">
+                {canWrite ? (
+                  <th className="w-10 py-3 pr-3" scope="col">
+                    <Checkbox aria-label="Select all requests" checked={selection.allSelected} disabled={selection.selectableCount === 0} indeterminate={!selection.allSelected && selection.selected.size > 0} onChange={selection.toggleAll} />
+                  </th>
+                ) : null}
                 <th className="w-[26%] py-3 pr-3 font-medium" scope="col">Person</th>
                 <th className="py-3 pr-3 font-medium" scope="col">Role</th>
                 <th className="py-3 pr-3 font-medium" scope="col">Systems</th>
@@ -222,6 +239,11 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
                   key={request.id}
                   onClick={() => { void openRequest(request.id); }}
                 >
+                  {canWrite ? (
+                    <td className="py-3.5 pr-3" onClick={(event) => event.stopPropagation()}>
+                      {isSelectable(request) ? <Checkbox aria-label={`Select ${request.personName}`} checked={selection.selected.has(request.id)} onChange={() => selection.toggle(request.id)} /> : null}
+                    </td>
+                  ) : null}
                   <td className="py-3.5 pr-3">
                     {/* The keyboard and screen-reader target; its click bubbles up to the row, which opens the request. */}
                     <button
@@ -259,6 +281,10 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
         Staff with &quot;Request accounts&quot; permission (for example HR and branch managers) can send requests from HRMS
         when they hire someone. Only admins can create the account.
       </p>
+
+      {canWrite ? (
+        <BulkCreateDialog requests={bulkTargets ?? []} open={bulkTargets !== null} onOpenChange={(next) => !next && setBulkTargets(null)} onDone={(rows) => { selection.keepSkipped(rows); router.refresh(); }} />
+      ) : null}
 
       <Dialog onOpenChange={(next) => !next && setOpenId(null)} open={open !== null}>
         {open ? <RequestDetail canWrite={canWrite} request={open} systems={systems} now={clock} busy={busy} resend={() => { void resend(open.id); }} decline={(input) => decline(open.id, input)} /> : null}
