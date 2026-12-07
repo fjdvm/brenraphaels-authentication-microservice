@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { FigmaIcon } from "@/components/ui/figma-icon";
-import { MY_LOGS_DESTINATION } from "@/lib/admin/navigation";
+import { LOG_RETENTION_DESTINATION, MY_LOGS_DESTINATION } from "@/lib/admin/navigation";
+import { canOpenLogRetention } from "@/lib/auth/role-authority";
 import { PASSWORD_DESTINATION } from "@/lib/portal/navigation";
 import { uiLabel } from "@/lib/utils/ui-label";
 
@@ -57,6 +58,11 @@ export function AccountCard({ username, email, roleName, lastSignIn, otherSystem
           View activity log
         </Link>
       </Button>
+      {canOpenLogRetention(roleName) ? (
+        <Button asChild className="w-full text-foreground" size="cta" variant="row-action">
+          <Link href={LOG_RETENTION_DESTINATION.href}>{LOG_RETENTION_DESTINATION.label}</Link>
+        </Button>
+      ) : null}
       {otherSystemNames.length > 0 ? (
         <p className="rounded-lg bg-[#f7f3fb] px-3 py-2.5 text-xs text-identity">
           Need {joinWithOr(otherSystemNames.map(uiLabel))}? Ask an Admin to update your access.

@@ -57,6 +57,9 @@ describe("proxy matcher", () => {
     expect(runsProxyFor("/api/integrations/recipients")).toBe(false);
     expect(runsProxyFor("/api/integrations/recipients-extra")).toBe(true);
     expect(runsProxyFor("/api/integrations/recipients/extra")).toBe(true);
+    expect(runsProxyFor("/api/integrations/retention-recipients")).toBe(false);
+    expect(runsProxyFor("/api/integrations/retention-recipients/extra")).toBe(true);
+    expect(runsProxyFor("/api/log-retention/archive")).toBe(true);
   });
 
 });

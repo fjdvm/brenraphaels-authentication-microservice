@@ -1,4 +1,4 @@
-import { createLucideIcon, FileClock, LayoutGrid, type LucideIcon, UserRound, UserRoundPlus } from "lucide-react";
+import { Archive, createLucideIcon, FileClock, LayoutGrid, type LucideIcon, UserRound, UserRoundPlus } from "lucide-react";
 
 /** A user with a clock; lucide has no such icon, so it is drawn on lucide's 24px grid. */
 const UserRoundClock = createLucideIcon("user-round-clock", [
@@ -25,6 +25,13 @@ export const ADMIN_NAVIGATION: readonly AdministrativeDestination[] = [
   { href: "/admin/system-logs", label: "System logs", icon: FileClock },
 ];
 
+/** Settings → Audit log retention. Admin and CEO reach it from the sidebar; a VP from the home page's account card. */
+export const LOG_RETENTION_DESTINATION: AdministrativeDestination = {
+  href: "/settings/log-retention",
+  label: "Audit log retention",
+  icon: Archive,
+};
+
 /** Every User's own Activity log (the /my-logs page). Not in Figma; a reviewed addition from Spec#51. */
 export const MY_LOGS_DESTINATION: AdministrativeDestination = {
   href: "/my-logs",
@@ -40,11 +47,12 @@ export type SidebarSection = {
 
 const byHref = (href: string) => ADMIN_NAVIGATION.find((destination) => destination.href === href)!;
 
-/** The sidebar, in order: Access, then MANAGEMENT and AUDIT (Figma "Portal sidebar"). */
+/** The sidebar, in order: Access, then MANAGEMENT, AUDIT and SETTINGS (Figma "Portal sidebar", plus SETTINGS). */
 export const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
   { destinations: [byHref("/admin/access")] },
   { label: "MANAGEMENT", destinations: [byHref("/admin/users"), byHref(ACCOUNT_REQUESTS_HREF)] },
   { label: "AUDIT", destinations: [byHref("/admin/system-logs"), MY_LOGS_DESTINATION] },
+  { label: "SETTINGS", destinations: [LOG_RETENTION_DESTINATION] },
 ];
 
 /** Every sidebar destination, flattened in display order. */

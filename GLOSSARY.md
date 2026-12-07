@@ -53,7 +53,11 @@ A non-administrative Role for the person overseeing the whole business. Its Acce
 _Avoid_: GM, Admin.
 
 **System Logs**:
-The audit history of this portal's authentication and administrative activity, including login/logout, password actions, User changes, and AccessGrant changes. Each event records who acted, what happened, when, and the outcome. Held only in the audit-logs service (the Portal writes as its Authentication Source and keeps no local copy).
+The audit history of this portal's authentication and administrative activity, including login/logout, password actions, User changes, and AccessGrant changes. Each event records who acted, what happened, when, and the outcome. Held only in the audit-logs service (the Portal writes as its Authentication Source and keeps no local copy). Not kept forever: see Audit log retention.
+
+**Audit log retention**:
+The settings page where an Admin, the CEO or a VP downloads System Logs as JSON before they are deleted, and where only an Admin deletes them by hand (older than 1, 3 or 6 months), always after downloading exactly what goes. Automatically, the audit-logs service deletes each quarter's System Logs from a week after the quarter ends, but only once someone has downloaded them; it emails the Admin, CEO and VP 7 and 3 days before, and every 3 days while a deletion waits for a download. A quarter still waiting when the next one ends is deleted with it. The only admin screen a VP can open.
+_Avoid_: Purge settings, Log cleanup.
 
 **User**:
 A named individual with a login to this portal, created by an Administrator and identified by a system-generated Username rather than one they choose themselves. Every User has an Email. Users sign in with their Username and password and never type their Email to log in; the Email is where credentials and password-reset links are delivered.
