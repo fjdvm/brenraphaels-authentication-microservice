@@ -19,6 +19,12 @@ export const canView = (roleName: string) => accessFor(roleName) !== "none";
 /** Any write: Full only. A CEO is refused with 403. */
 export const canWrite = (roleName: string) => accessFor(roleName) === "full";
 
+/** The Roles that may open Audit log retention and download System Logs as JSON; the ones its emails go to. */
+export const LOG_RETENTION_ROLES: readonly string[] = ["Admin", "CEO", "VP", "Vice President"];
+
+/** Opening Audit log retention and downloading from it. Deleting there is a write: canWrite, Admin only. */
+export const canOpenLogRetention = (roleName: string) => LOG_RETENTION_ROLES.includes(roleName);
+
 /** Reading the shop Settings: admin screens' viewers plus the CRMS managers who use them. */
 export const canReadShopSettings = (roleName: string) =>
   canView(roleName) || SETTINGS_READER_ROLES.includes(roleName);

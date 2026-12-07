@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accessFor, canReadShopSettings, canView, canWrite } from "./role-authority";
+import { accessFor, canOpenLogRetention, canReadShopSettings, canView, canWrite } from "./role-authority";
 
 describe("role authority", () => {
   it.each([
@@ -23,5 +23,11 @@ describe("role authority", () => {
       expect(canReadShopSettings(role)).toBe(true);
       expect(canWrite(role)).toBe(false);
     }
+  });
+
+  it("lets Admin, CEO and VP open Audit log retention, and only Admin delete there", () => {
+    for (const role of ["Admin", "CEO", "VP", "Vice President"]) expect(canOpenLogRetention(role)).toBe(true);
+    for (const role of ["General Manager", "Cashier", "Super Admin", "toString"]) expect(canOpenLogRetention(role)).toBe(false);
+    expect(["Admin", "CEO", "VP"].filter(canWrite)).toEqual(["Admin"]);
   });
 });
