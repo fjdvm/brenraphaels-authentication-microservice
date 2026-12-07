@@ -41,7 +41,7 @@ import {
   type SystemLogsResult,
 } from "@/lib/audit/system-logs-query";
 import { formatEventTime } from "@/lib/audit/format-event-time";
-import { entrySystems, LOG_SORTS, viewEntries, type LogSort } from "@/lib/audit/log-view";
+import { LOG_SORTS, viewEntries, type LogSort } from "@/lib/audit/log-view";
 import { cn } from "@/lib/utils/cn";
 import { moduleLabel, uiLabel } from "@/lib/utils/ui-label";
 
@@ -141,7 +141,7 @@ type Props = {
   /** Administrators only; the export endpoint checks again. Never offered on My Logs. */
   canExport?: boolean;
   exportCsv?: (query: AuditLogFilters) => Promise<ExportOutcome>;
-  /** "mine" is My Logs, a personal history: no Actor column, no Export, and no System, Action or Outcome filter. */
+  /** "mine" is My Logs, a personal history: no Actor column, no Export, and only the date range and Sort. */
   scope?: "all" | "mine";
 };
 
@@ -154,9 +154,9 @@ const COPY = {
   },
   mine: {
     title: "Your activity",
-    search: "Search action",
+    search: "",
     error: "Couldn't load your activity",
-    empty: "Try a wider date range or another search.",
+    empty: "Try a wider date range.",
   },
 } as const;
 
@@ -186,10 +186,8 @@ export function SystemLogsView({
   const latest = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState<keyof typeof exportMessages | null>(null);
-  // Sorting, and on My Logs the System and Outcome filters, apply in the browser to the page already loaded.
+  // Sorting applies in the browser to the page already loaded.
   const [sort, setSort] = useState<LogSort>("newest");
-  const [localSystem, setLocalSystem] = useState("");
-  const [localOutcome, setLocalOutcome] = useState<"" | "SUCCESS" | "FAILURE">("");
 
   const rangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
@@ -269,9 +267,7 @@ export function SystemLogsView({
   const total = result?.status === "ok" && result.nextCursor === null ? end : MAX_EVENTS;
 
   const loaded = result?.status === "ok" ? result.entries : [];
-  const shown = viewEntries(loaded, personal ? { system: localSystem, outcome: localOutcome } : {}, sort);
-  // The chosen System stays offered even when the page loaded next has none of it.
-  const systemChoices = [...new Set([...entrySystems(loaded), ...(localSystem ? [localSystem] : [])])].sort((a, b) => a.localeCompare(b));
+  const shown = viewEntries(loaded, {}, sort);
   const sortOptions = showActor ? LOG_SORTS : LOG_SORTS.filter((option) => option.value !== "user-asc");
 
   // The service exports a whole, bounded date range only.
@@ -305,18 +301,20 @@ export function SystemLogsView({
       ) : null}
 
       <form role="search" onSubmit={submitSearch} className="flex flex-wrap items-center gap-3">
-        <label className={cn(field, "w-full focus-within:ring-2 focus-within:ring-ring sm:w-75")}>
-          <Search aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
-          <input
-            type="search"
-            aria-label="Search"
-            placeholder={copy.search}
-            maxLength={200}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-placeholder"
-          />
-        </label>
+        {personal ? null : (
+          <label className={cn(field, "w-full focus-within:ring-2 focus-within:ring-ring sm:w-75")}>
+            <Search aria-hidden="true" className="size-4 shrink-0 text-placeholder" />
+            <input
+              type="search"
+              aria-label="Search"
+              placeholder={copy.search}
+              maxLength={200}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-placeholder"
+            />
+          </label>
+        )}
         {/* Enter applies the search; the date inputs would otherwise stop the form submitting implicitly. */}
         <button type="submit" className="sr-only">
           Apply search
@@ -367,27 +365,7 @@ export function SystemLogsView({
           </Popover.Portal>
         </Popover.Root>
 
-        {personal ? (
-          <>
-            <FilterSelect label="System" value={localSystem} onChange={setLocalSystem}>
-              <option value="">All systems</option>
-              {systemChoices.map((system) => (
-                <option key={system} value={system}>
-                  {uiLabel(system)}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect
-              label="Outcome"
-              value={localOutcome}
-              onChange={(outcome) => setLocalOutcome(outcome as typeof localOutcome)}
-            >
-              <option value="">All outcomes</option>
-              <option value="SUCCESS">Success</option>
-              <option value="FAILURE">Failed</option>
-            </FilterSelect>
-          </>
-        ) : (
+        {personal ? null : (
           <>
             <FilterSelect label="Action" value={filters.action} onChange={(action) => refilter({ action })}>
               <option value="">All actions</option>
@@ -451,8 +429,6 @@ export function SystemLogsView({
         <section aria-label={copy.title} className={cn(panel, "px-5 py-1")}>
           {result.entries.length === 0 ? (
             <EmptyState bare description={copy.empty} title="No events match" />
-          ) : shown.length === 0 ? (
-            <EmptyState bare description="Try another System or Outcome, or another page." title="No events on this page match" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-240 text-left leading-[normal]">

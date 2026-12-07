@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AuditLogEntry } from "./audit-logs";
-import { entrySystems, viewEntries } from "./log-view";
+import { viewEntries } from "./log-view";
 
 const entry = (id: string, overrides: Partial<AuditLogEntry>): AuditLogEntry => ({
   id,
@@ -41,11 +41,5 @@ describe("viewEntries", () => {
     viewEntries(entries, {}, "oldest");
 
     expect(ids(entries)).toEqual(["a", "b", "c"]);
-  });
-});
-
-describe("entrySystems", () => {
-  it("lists each System once, alphabetically", () => {
-    expect(entrySystems(entries)).toEqual(["CRMS", "Portal"]);
   });
 });

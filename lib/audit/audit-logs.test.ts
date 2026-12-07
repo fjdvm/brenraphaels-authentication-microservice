@@ -6,7 +6,6 @@ import {
   exportSystemLogs,
   readLastPasswordChange,
   readMemberActivity,
-  readMemberActivityOptions,
   readMyLogs,
   readSystemLogOptions,
   readSystemLogs,
@@ -914,7 +913,6 @@ describe("reading a non-administrative User's Activity log", () => {
     expect(calls[0].url.searchParams.getAll("actor_id")).toEqual(["staff"]);
 
     await expect(readMemberActivity(audit, null, {})).rejects.toThrow("sign in required");
-    await expect(readMemberActivityOptions(audit, { id: "" })).rejects.toThrow("sign in required");
     expect(calls).toHaveLength(1);
   });
 });
