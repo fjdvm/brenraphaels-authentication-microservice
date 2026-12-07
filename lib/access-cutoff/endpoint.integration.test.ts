@@ -4,7 +4,9 @@ import type { Prisma } from "@prisma/client";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { AuditEventInput } from "@/lib/audit/events";
 import { hashToken } from "../integrations/tokens";
+import { stubNotificationsService } from "../notifications/test-support";
 import { handleCutOff } from "./endpoint";
+import { handleWithdraw } from "./withdraw";
 import { isRefused } from "./rule";
 import { createCutOffStore } from "./store";
 
@@ -12,9 +14,13 @@ const db = new PGlite();
 const audits: AuditEventInput[] = [];
 let clock = new Date("2026-12-10T10:00:00Z");
 const store = createCutOffStore({ async query<T>(sql: Prisma.Sql): Promise<T[]> { return (await db.query<T>(sql.text, [...sql.values])).rows; } });
-const ports = { ...store, audit: async (event: AuditEventInput) => { audits.push(event); }, now: () => clock };
+const notices = stubNotificationsService();
+const ports = { ...store, audit: async (event: AuditEventInput) => { audits.push(event); }, notify: notices.notify, now: () => clock };
 const call = (body: unknown, secret = "secret") => handleCutOff(new Request("https://portal.test/api/integrations/users/cut-off", {
   method: "POST", headers: { authorization: `Basic ${Buffer.from(`HRMS:${secret}`).toString("base64")}` }, body: JSON.stringify(body),
+}), ports);
+const withdraw = (body: unknown) => handleWithdraw(new Request("https://portal.test/api/integrations/users/cut-off/withdraw", {
+  method: "POST", headers: { authorization: `Basic ${Buffer.from("HRMS:secret").toString("base64")}` }, body: JSON.stringify(body),
 }), ports);
 const ask = (over: Record<string, unknown> = {}) => ({ workEmail: "ada@brenraphaels.ph", reason: "Resigned", requestedBy: { name: "HR Manager" }, ...over });
 const row = async (id: string) => (await db.query<{ cutOffAt: Date | null; cutOffReason: string | null; cutOffRequestedBy: string | null; username: string; email: string; isDeleted: boolean }>(
@@ -32,7 +38,9 @@ beforeAll(async () => {
       ('ben','2026-BR-002','ben@brenraphaels.ph','Ben','Reyes','staff','auth-ben',false,false),
       ('gone','2026-GD-003','gone@brenraphaels.ph','Gone','Deleted','staff','auth-gone',false,true),
       ('root','2026-ADMIN-001','root@brenraphaels.ph','Root','Admin','admin','auth-root',false,false),
-      ('root2','2026-AB-004','root2@brenraphaels.ph','Second','Admin','admin','auth-root2',false,false);
+      ('root2','2026-AB-004','root2@brenraphaels.ph','Second','Admin','admin','auth-root2',false,false),
+      ('cy','2026-CY-005','cy@brenraphaels.ph','Cy','Lim','staff','auth-cy',false,false),
+      ('dee','2026-DE-006','dee@brenraphaels.ph','Dee','Cruz','staff','auth-dee',false,false);
     INSERT INTO "AccountRequest" (id,reference,"sourceSystemId","personName","workEmail","personalEmail",position,branch,"startDate","roleId","moduleIds","neededFrom","requesterName",status,"createdUserId","updatedAt") VALUES
       ('a1','RQ-0007','hrms','Ben Reyes','other@brenraphaels.ph','b@example.com','Staff','Main','2026-12-01','staff','{}','2026-11-30','HR','created','ben',now());
   `);
@@ -92,4 +100,49 @@ it("answers 503 when the database is unavailable", async () => {
   const broken = { ...ports, findUser: async () => { throw new Error("down"); } };
   const response = await handleCutOff(new Request("https://portal.test/x", { method: "POST", headers: { authorization: `Basic ${Buffer.from("HRMS:secret").toString("base64")}` }, body: JSON.stringify(ask()) }), broken);
   expect([response.status, await response.json()]).toEqual([503, { error: "temporarily_unavailable" }]);
+});
+
+const EOD = "2026-12-31T15:59:59.000Z"; // the end of 31 Dec in Manila
+
+it("schedules a future cut-off: working until the moment, refused at and after it, and nothing is pushed", async () => {
+  clock = new Date("2026-12-20T00:00:00Z");
+  const scheduled = await call(ask({ workEmail: "cy@brenraphaels.ph", cutOffAt: EOD }));
+  expect([scheduled.status, await scheduled.json()]).toEqual([200, { status: "scheduled", cutOffAt: EOD }]);
+  const stored = (await row("cy")).cutOffAt;
+  expect(isRefused({ isDeleted: false, cutOffAt: stored }, new Date("2026-12-31T15:59:58Z"))).toBe(false);
+  expect(isRefused({ isDeleted: false, cutOffAt: stored }, new Date(EOD))).toBe(true);
+  expect(audits.at(-1)).toMatchObject({ action: "user.access_cutoff_requested", targetUserId: "cy", outcome: "SUCCESS", detail: "Resigned: scheduled" });
+});
+
+it("replaces a scheduled cut-off with a later call, and treats a past moment as now", async () => {
+  const replaced = await call(ask({ workEmail: "cy@brenraphaels.ph", cutOffAt: "2027-01-15T15:59:59.000Z", reason: "Resigned" }));
+  expect(await replaced.json()).toEqual({ status: "scheduled", cutOffAt: "2027-01-15T15:59:59.000Z" });
+  const past = await call(ask({ workEmail: "dee@brenraphaels.ph", cutOffAt: "2026-01-01T00:00:00Z", reason: "Terminated" }));
+  expect(await past.json()).toEqual({ status: "disabled", cutOffAt: clock.toISOString() });
+  expect((await call(ask({ workEmail: "dee@brenraphaels.ph", cutOffAt: "not a date" }))).status).toBe(400);
+});
+
+it("withdraws a cut-off, restoring access, and repeating it succeeds without a second log", async () => {
+  const before = audits.length;
+  const first = await withdraw({ workEmail: "dee@brenraphaels.ph" });
+  expect([first.status, await first.json()]).toEqual([200, { status: "active" }]);
+  expect(await row("dee")).toMatchObject({ cutOffAt: null, cutOffReason: null, cutOffRequestedBy: null, username: "2026-DE-006" });
+  expect(audits).toHaveLength(before + 1);
+  expect(audits.at(-1)).toEqual({ action: "user.access_cutoff_withdrawn", targetUserId: "dee", systemActor: { id: "hrms", name: "HRMS" }, outcome: "SUCCESS" });
+  expect(await (await withdraw({ workEmail: "dee@brenraphaels.ph" })).json()).toEqual({ status: "active" });
+  expect(await (await withdraw({ workEmail: "gone@brenraphaels.ph" })).json()).toEqual({ status: "deleted" });
+  expect((await withdraw({ workEmail: "nobody@brenraphaels.ph" })).status).toBe(404);
+  expect((await withdraw({})).status).toBe(400);
+  expect(audits).toHaveLength(before + 1);
+});
+
+it("tells every Administrator on a disable or a schedule, and never fails the call when the notice cannot be sent", async () => {
+  expect(notices.sent.map(sent => sent.title)).toContain("Access cut-off scheduled by HRMS");
+  expect(notices.sent.map(sent => sent.title)).toContain("Access cut off by HRMS");
+  const recipients = notices.sent.filter(sent => sent.title.startsWith("Access cut-off scheduled")).flatMap(sent => sent.userIds);
+  expect([...new Set(recipients)].sort()).toEqual(["root", "root2"]);
+  expect(JSON.stringify(notices.sent)).not.toMatch(/Cy|Lim|@/);
+  const down = stubNotificationsService({ down: true });
+  const response = await handleCutOff(new Request("https://portal.test/x", { method: "POST", headers: { authorization: `Basic ${Buffer.from("HRMS:secret").toString("base64")}` }, body: JSON.stringify(ask({ workEmail: "dee@brenraphaels.ph", reason: "AWOL" })) }), { ...ports, notify: down.notify });
+  expect([response.status, (await response.json()).status]).toEqual([200, "disabled"]);
 });
