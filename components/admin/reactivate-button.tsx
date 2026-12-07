@@ -8,24 +8,34 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { formatCutOffDay, type CutOffView } from "@/lib/access-cutoff/display";
 import type { LifecycleFormState } from "@/lib/admin/user-lifecycle-state";
 
 type Props = {
   userId: string;
   username: string;
   name: string;
-  /** Disabled now, or still scheduled; the wording follows. */
-  disabled: boolean;
+  cutOff: CutOffView;
   /** Called when the Administrator confirms; the server re-checks that they may. */
   action: (userId: string) => Promise<LifecycleFormState>;
 };
 
-/** Lift a disable or a scheduled cut-off by hand. Full access only: the caller leaves this out for a CEO, and the server refuses them anyway. */
-export function LiftDisableButton({ userId, username, name, disabled, action }: Props) {
+function Detail({ label, children }: { label: string; children: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 text-sm leading-[normal]">
+      <p className="text-xs text-on-surface-variant">{label}</p>
+      <p className="text-foreground">{children}</p>
+    </div>
+  );
+}
+
+/** Figma "Portal · Reactivate access dialog": who deactivated, when, why and the remark, then Reactivate. Full access only; the caller leaves it out for a CEO. */
+export function ReactivateButton({ userId, username, name, cutOff, action }: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTrackedTransition();
+  const when = cutOff.setAt ? ` on ${formatCutOffDay(new Date(cutOff.setAt))}` : "";
 
-  function lift() {
+  function reactivate() {
     startTransition(async () => {
       let outcome: LifecycleFormState;
       try {
@@ -34,7 +44,7 @@ export function LiftDisableButton({ userId, username, name, disabled, action }: 
         outcome = { error: "Something went wrong. Nothing was changed; try again shortly." };
       }
       if (outcome.error) {
-        toast.error(`Could not lift the disable for ${username}: ${outcome.error}`);
+        toast.error(`Could not reactivate ${username}: ${outcome.error}`);
         return;
       }
       setOpen(false);
@@ -44,24 +54,23 @@ export function LiftDisableButton({ userId, username, name, disabled, action }: 
 
   return (
     <Dialog onOpenChange={(next) => (isPending ? undefined : setOpen(next))} open={open}>
-      <Button aria-label={`Lift disable for ${username}`} onClick={() => setOpen(true)} size="row" type="button" variant="row-action">
+      <Button aria-label={`Reactivate ${username}`} onClick={() => setOpen(true)} size="row" type="button" variant="row-action">
         <ShieldCheck aria-hidden="true" />
-        Lift disable
+        Reactivate
       </Button>
 
       <DialogContent className="max-w-115">
         <DialogHeader
-          description={
-            disabled
-              ? `${username} cannot sign in right now. Lifting the disable lets them sign in again with their existing password and access.`
-              : `${username} still has access until the scheduled cut-off. Lifting it cancels the cut-off.`
-          }
+          description={`${username} will be able to sign in again with their current password and Module access.`}
           icon={<TriangleAlert aria-hidden="true" />}
-          title={`Lift disable for ${name}?`}
+          title={`Reactivate ${name}?`}
           tone="danger"
         />
-        <DialogBody>
-          <p className="text-sm text-on-surface-variant">This is recorded in the logs with your name. HRMS is not told.</p>
+        <DialogBody className="flex flex-col gap-3">
+          {cutOff.by ? <Detail label="Deactivated by">{`${cutOff.by}${when}`}</Detail> : null}
+          <Detail label="Reason">{cutOff.reason}</Detail>
+          {cutOff.remark ? <Detail label="Remark">{cutOff.remark}</Detail> : null}
+          <p className="rounded-lg bg-callout p-3 text-[13px] leading-[normal] text-callout-foreground">Any scheduled cut-off is cancelled.</p>
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>
@@ -69,9 +78,9 @@ export function LiftDisableButton({ userId, username, name, disabled, action }: 
               Cancel
             </Button>
           </DialogClose>
-          <Button disabled={isPending} onClick={lift} size="cta" type="button" variant="danger">
+          <Button disabled={isPending} onClick={reactivate} size="cta" type="button">
             {isPending ? <Spinner /> : null}
-            Lift disable
+            Reactivate access
           </Button>
         </DialogFooter>
       </DialogContent>

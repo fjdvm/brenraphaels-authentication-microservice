@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { deleteUserAction, resendCredentialsAction, restoreUserAction } from "@/actions/users";
-import { liftCutOffAction } from "@/actions/access-cutoff";
+import { deactivateUserAction, reactivateUserAction } from "@/actions/access-cutoff";
 import { CreatedUserToast } from "@/components/admin/created-user-toast";
 import { UserDirectory } from "@/components/admin/user-directory";
 import { Button } from "@/components/ui/button";
@@ -62,7 +62,8 @@ export function UserManagementFrame({ children, viewer }: { children: ReactNode;
       <p className="flex items-start gap-2 rounded-lg bg-callout p-3 text-[13px] leading-[normal] text-callout-foreground">
         <Shield aria-hidden="true" className="size-4 shrink-0 text-identity" />
         Restoring a deleted user keeps their old password and module access. Review their access after restoring. Admins
-        cannot be deleted.
+        cannot be deleted. Deactivated users cannot sign in but keep their account, password and Module access; reactivating restores
+        sign-in. Admins can be deactivated unless they are the last Administrator.
       </p>
     </main>
   );
@@ -87,7 +88,7 @@ export async function UserManagementScreen({ administratorId, roleName, canWrite
 
       <UserDirectory
         canWrite={canWrite}
-        actions={{ resend: resendCredentialsAction, remove: deleteUserAction, restore: restoreUserAction, liftDisable: liftCutOffAction }}
+        actions={{ resend: resendCredentialsAction, remove: deleteUserAction, restore: restoreUserAction, deactivate: deactivateUserAction, reactivate: reactivateUserAction }}
         signedInUserId={administratorId}
         users={users}
       />

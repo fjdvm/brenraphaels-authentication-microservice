@@ -27,7 +27,6 @@ export const AUDIT_ACTIONS = [
   "payment_account.qr_remove",
   "user.access_cutoff_requested",
   "user.access_cutoff_withdrawn",
-  "user.access_cutoff_lifted",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

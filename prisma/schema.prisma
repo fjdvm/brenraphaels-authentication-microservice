@@ -73,6 +73,9 @@ model User {
   cutOffAt            DateTime?
   cutOffReason        String?
   cutOffRequestedBy   String?
+  // Manual Deactivate only (ticket #356): the Administrator's remark (never sent to HRMS) and when the cut-off was recorded.
+  cutOffRemark        String?              @db.VarChar(300)
+  cutOffSetAt         DateTime?
   // Set once when the User is created and never changed again; sent to HRMS in the sign-in check so a new Staff member is offered the welcome tour (ticket #349).
   tourEligible        Boolean              @default(false)
   role                Role                 @relation(fields: [roleId], references: [id])

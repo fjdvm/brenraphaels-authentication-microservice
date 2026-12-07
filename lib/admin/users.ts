@@ -37,6 +37,9 @@ export async function listUsers(): Promise<ManagedUser[]> {
       mustChangePassword: true,
       cutOffAt: true,
       cutOffReason: true,
+      cutOffRequestedBy: true,
+      cutOffSetAt: true,
+      cutOffRemark: true,
       role: { select: { name: true, isAdministrator: true } },
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { username: "asc" }],
@@ -52,6 +55,6 @@ export async function listUsers(): Promise<ManagedUser[]> {
     isAdministrator: user.role.isAdministrator,
     status: getUserStatus(user),
     mustChangePassword: user.mustChangePassword,
-    cutOff: toCutOffView(user.cutOffAt, user.cutOffReason),
+    cutOff: toCutOffView(user),
   }));
 }

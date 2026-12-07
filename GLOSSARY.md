@@ -82,15 +82,15 @@ _Avoid_: Resend credentials, Temporary password.
 
 **Deleted User**:
 A User an Administrator has removed, but who is retained rather than erased: unable to log in, while their Username, Email, and full AccessGrant history stay intact for audit purposes. If the same person needs the portal again, their existing User is restored — a Username or Email is never reissued to a different person.
-_Avoid_: Deactivated user, removed user. (A Disabled User is a different thing, below.)
+_Avoid_: Removed user. (A Deactivated, or Disabled, User is a different thing, below.)
 
 **AccessGrant**:
 The one fact that actually determines whether a User can reach a given Module right now — independent of their Role or any AccessTemplate, which only ever mattered at creation time. Checking a Module for a User creates an AccessGrant; unchecking it revokes that AccessGrant without erasing it, so a User's full grant/revoke history for a Module survives even after it's later re-granted.
 _Avoid_: Permission, UserModuleAccess, Access record.
 
 **Disabled User**:
-A User whose access HRMS has cut off: the cut-off moment is set and not after now. They are refused everywhere a Deleted User is, with the same message, so every System stops at its next protected request. Unlike a Deleted User nothing about the User changes: Username, Email, password and AccessGrants stay as they were, and the User is never removed. The moment is stored and checked at validation time, never applied by a job.
-_Avoid_: Suspended user, locked user, deactivated user.
+A User whose access has been cut off, by HRMS or by an Administrator: the cut-off moment is set and not after now. The UI word is **Deactivated**: an Administrator's Deactivate and Reactivate act on this same state, with a reason (Suspended or Other for Administrators, Resigned, Terminated or AWOL for HRMS) and, for a manual Deactivate, a remark kept in the Portal log only. They are refused everywhere a Deleted User is, with the same message, so every System stops at its next protected request. Unlike a Deleted User nothing about the User changes: Username, Email, password and AccessGrants stay as they were, and the User is never removed. The moment is stored and checked at validation time, never applied by a job.
+_Avoid_: Suspended user, locked user, a second "deactivated" flag. (Say Deactivated in the UI; in code and logs it is still the cut-off.)
 
 **Accessible System**:
 A System in which a non-Deleted User currently holds at least one active AccessGrant on any of its Modules. Derived from AccessGrants, never granted or stored itself — there is no coarser "grant the whole System" action.

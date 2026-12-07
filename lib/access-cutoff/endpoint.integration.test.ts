@@ -27,7 +27,7 @@ const row = async (id: string) => (await db.query<{ cutOffAt: Date | null; cutOf
   `SELECT "cutOffAt", "cutOffReason", "cutOffRequestedBy", username, email, "isDeleted" FROM "User" WHERE id = $1`, [id])).rows[0];
 
 beforeAll(async () => {
-  for (const migration of ["20261003000000_init", "20261005000000_administrator_role_authority", "20261007000000_system_handoff", "20261112000000_module_retirement", "20261114000000_account_requests", "20261115000000_account_request_fulfillment", "20261116000000_account_request_decline", "20261206000000_user_access_cutoff"]) {
+  for (const migration of ["20261003000000_init", "20261005000000_administrator_role_authority", "20261007000000_system_handoff", "20261112000000_module_retirement", "20261114000000_account_requests", "20261115000000_account_request_fulfillment", "20261116000000_account_request_decline", "20261206000000_user_access_cutoff", "20261208000000_user_manual_deactivation"]) {
     await db.exec(readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"));
   }
   await db.query(`INSERT INTO "System" (id,name,url,"backendSecretHash") VALUES ('hrms','HRMS','https://hrms.test',$1)`, [hashToken("secret")]);
