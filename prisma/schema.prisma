@@ -69,6 +69,8 @@ model User {
   mustChangePassword  Boolean              @default(true)
   isDeleted           Boolean              @default(false)
   deletedAt           DateTime?
+  // Set once, by the daily job, when a User Deleted for the retention period has had Name, Username and Email replaced (ticket #346).
+  anonymizedAt        DateTime?
   // HRMS access cut-off: the User is disabled from this moment on. A stored moment checked at validation time, never a job (ADR-0001, ADR-0005).
   cutOffAt            DateTime?
   cutOffReason        String?

@@ -35,6 +35,7 @@ describe("proxy matcher", () => {
   });
 
   it("lets Neon Auth's signed webhook reach the password-reset email route without a session", () => {
+    expect(runsProxyFor("/api/cron/anonymize-deleted-users")).toBe(false);
     expect(runsProxyFor("/api/webhooks/neon-auth")).toBe(false);
     expect(runsProxyFor("/api/webhooks/neon-auth/extra")).toBe(true);
     expect(runsProxyFor("/api/webhooks/other")).toBe(true);
