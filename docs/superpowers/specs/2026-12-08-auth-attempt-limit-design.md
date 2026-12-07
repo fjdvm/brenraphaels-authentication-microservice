@@ -29,8 +29,8 @@ New Prisma model `AuthAttemptCounter`: `key` (text, PK), `count` (int), `windowS
 
 ### Module `lib/auth/attempt-limit.ts`
 Testable with an injected clock and store:
-- `checkLimit(rules)` returns `{ allowed: true }` or `{ allowed: false, retryAfterSeconds }`. It reads counts and does not change them.
-- `recordFailure(rules)` increments counts.
+- `attempt(rules)` counts the attempt against every rule first, then refuses when a blocking rule's count passes its `max`. Counting first means simultaneous attempts can't all slip under the limit. (The first draft checked and then counted; the final review found that gap.)
+- `release(rules)` gives an attempt back. A successful sign-in releases the address and Username counts.
 - `clear(rule)` resets a count. A successful sign-in clears the pair counter.
 - `clientAddress()` returns the address the request came from.
   - It replaces the leftmost-`x-forwarded-for` logic in `lib/audit/audit-logs.server.ts`, because the leftmost entry is client-supplied.
@@ -50,7 +50,7 @@ Claude proposed these numbers. The user approved the plan that contained them on
 | Reset password (token) | address | 10 attempts / 15 min | every attempt |
 
 ### Behaviour
-- **Checks happen before** the Prisma lookup and the Neon call.
+- **Counting and the decision happen before** the Prisma lookup and the Neon call.
 - **Message:** "Too many attempts. Try again in N minutes." It is the same whether or not the Username or Email exists.
 - **Audit:** each refused attempt records an Audit Event with `outcome: "FAILURE"` and detail "Too many attempts", on the flow's existing action (`auth.login`, `auth.password_reset_request`, `auth.password_reset`). It never carries a password or token.
 
