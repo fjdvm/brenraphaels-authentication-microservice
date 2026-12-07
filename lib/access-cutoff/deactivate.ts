@@ -27,6 +27,7 @@ export async function deactivateUser(targetId: string, administratorId: string, 
   const stored = await ports.setCutOff(targetId, moment, now, input.reason, actor.displayName, input.remark);
   // Nothing changed: the last working Administrator, or another call got there first.
   if (!stored) return refusal("The last Administrator cannot be deactivated.", "Refused, last working Administrator");
+  ports.startNotice(stored.delivery);
 
   const replaced = target.cutOffAt !== null;
   await ports.audit({
@@ -34,7 +35,7 @@ export async function deactivateUser(targetId: string, administratorId: string, 
     outcome: "SUCCESS",
     actorId: administratorId,
     targetUserId: targetId,
-    detail: deactivationDetail(input.reason, input.remark, stored, now, replaced),
+    detail: deactivationDetail(input.reason, input.remark, stored.moment, now, replaced),
   });
 
   return { ok: true, username: target.username };

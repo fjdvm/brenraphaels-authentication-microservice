@@ -12,6 +12,8 @@ describe("deactivateUser", () => {
 
     expect(await deactivateUser("u-3", "u-1", now, fake)).toEqual({ ok: true, username: "2026-FM-003" });
     expect(fake.setCutOff).toHaveBeenCalledWith("u-3", new Date("2026-12-10T02:00:00Z"), new Date("2026-12-10T02:00:00Z"), "Suspended", "Jude Nitram", now.remark);
+    expect(fake.startNotice).toHaveBeenCalledTimes(1);
+    expect(fake.startNotice).toHaveBeenCalledWith({ id: "notice-1", payload: { state: "deactivated" } });
     expect(fake.audit).toHaveBeenCalledWith({
       action: "user.access_cutoff_requested",
       outcome: "SUCCESS",
@@ -47,6 +49,7 @@ describe("deactivateUser", () => {
 
     expect(await deactivateUser(target, "u-1", now, fake)).toEqual({ ok: false, error: message });
     expect(fake.audit).toHaveBeenCalledTimes(1);
+    expect(fake.startNotice).not.toHaveBeenCalled();
     expect(fake.audit).toHaveBeenCalledWith(expect.objectContaining({ outcome: "FAILURE", actorId: "u-1" }));
     if (target !== "u-3" || "findTarget" in overrides) expect(fake.setCutOff).not.toHaveBeenCalled();
   });

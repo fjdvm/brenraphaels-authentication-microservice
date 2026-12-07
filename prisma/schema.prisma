@@ -83,6 +83,18 @@ model User {
   accessGrantsMade    AccessGrant[]        @relation("AccessGrantGrantedBy")
   handoffCodes        HandoffCode[]
   integrationSessions IntegrationSession[]
+  accessCutOffNotices AccessCutOffNotice[]
+}
+
+// Notices to HRMS about manual Deactivate and Reactivate, kept until HRMS acknowledges them (ticket #357). Never holds the remark.
+model AccessCutOffNotice {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model UsernameSequence {

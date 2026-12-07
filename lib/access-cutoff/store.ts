@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { CutOffReason } from "./rule";
+import { clearCutOffStatement, setCutOffStatement } from "./statements";
 
 type Database = { query<T>(sql: Prisma.Sql): Promise<T[]> };
 
@@ -41,21 +42,11 @@ export function createCutOffStore(db: Database): CutOffStore {
       return byEmail[0] ?? null;
     },
     async setCutOff(userId, moment, now, reason, requestedBy, remark = null) {
-      const rows = await db.query<{ cutOffAt: Date }>(Prisma.sql`
-        UPDATE "User" u SET "cutOffAt" = ${moment}, "cutOffReason" = ${reason}, "cutOffRequestedBy" = ${requestedBy},
-          "cutOffRemark" = ${remark}, "cutOffSetAt" = ${now}
-        WHERE u.id = ${userId} AND NOT u."isDeleted" AND (u."cutOffAt" IS NULL OR u."cutOffAt" > ${now})
-          AND (NOT (SELECT "isAdministrator" FROM "Role" WHERE id = u."roleId") OR EXISTS (
-            SELECT 1 FROM "User" o JOIN "Role" ro ON ro.id = o."roleId"
-            WHERE o.id <> u.id AND ro."isAdministrator" AND NOT o."isDeleted" AND (o."cutOffAt" IS NULL OR o."cutOffAt" > ${now})))
-        RETURNING "cutOffAt"`);
+      const rows = await db.query<{ cutOffAt: Date }>(setCutOffStatement(userId, moment, now, reason, requestedBy, remark));
       return rows[0]?.cutOffAt ?? null;
     },
     async clearCutOff(userId) {
-      const rows = await db.query<{ id: string }>(Prisma.sql`
-        UPDATE "User" SET "cutOffAt" = NULL, "cutOffReason" = NULL, "cutOffRequestedBy" = NULL, "cutOffRemark" = NULL, "cutOffSetAt" = NULL
-        WHERE id = ${userId} AND NOT "isDeleted" AND "cutOffAt" IS NOT NULL RETURNING id`);
-      return rows.length === 1;
+      return (await db.query<{ id: string }>(clearCutOffStatement(userId))).length === 1;
     },
     async administratorIds() {
       const users = await db.query<{ id: string }>(Prisma.sql`

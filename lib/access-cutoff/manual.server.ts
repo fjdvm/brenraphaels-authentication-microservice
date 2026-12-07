@@ -2,9 +2,10 @@ import "server-only";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
 import { prisma } from "@/lib/db/prisma";
 import type { ManualPorts } from "./manual";
-import { createCutOffStore } from "./store";
+import { startNoticeDelivery } from "./notice-delivery.server";
+import { createNoticeStore } from "./notice-store";
 
-const store = createCutOffStore({ query: sql => prisma.$queryRaw(sql) });
+const store = createNoticeStore({ query: sql => prisma.$queryRaw(sql) });
 
 export function createProductionManualPorts(): ManualPorts {
   return {
@@ -15,8 +16,9 @@ export function createProductionManualPorts(): ManualPorts {
     findTarget(id) {
       return prisma.user.findUnique({ where: { id }, select: { username: true, isDeleted: true, cutOffAt: true } });
     },
-    setCutOff: (userId, moment, now, reason, requestedBy, remark) => store.setCutOff(userId, moment, now, reason, requestedBy, remark),
-    clearCutOff: store.clearCutOff,
+    setCutOff: store.setCutOffWithNotice,
+    clearCutOff: store.clearCutOffWithNotice,
+    startNotice: startNoticeDelivery,
     audit: recordAuditEvent,
     now: () => new Date(),
   };
