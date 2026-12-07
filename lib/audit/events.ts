@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS = [
   "auth.password_reset",
   "user.create",
   "account_request.decline",
+  "account_request.bulk_create",
   "user.delete",
   "user.restore",
   "user.resend_credentials",
