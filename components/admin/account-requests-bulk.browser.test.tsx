@@ -11,8 +11,8 @@ import { AccountRequestsView } from "./account-requests-view";
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/actions/account-requests", () => ({ seeAccountRequestAction: vi.fn(async () => {}), resendRequestLoginAction: vi.fn(async () => ({ error: null })), declineAccountRequestAction: vi.fn(async () => ({ error: null })) }));
-vi.mock("@/actions/account-requests-bulk", () => ({ bulkCreateRequestsAction: vi.fn() }));
-import { bulkCreateRequestsAction } from "@/actions/account-requests-bulk";
+vi.mock("@/actions/account-requests-bulk", () => ({ bulkCreateRequestsAction: vi.fn(), bulkDeclineRequestsAction: vi.fn() }));
+import { bulkCreateRequestsAction, bulkDeclineRequestsAction } from "@/actions/account-requests-bulk";
 
 const row = (over: Partial<AccountRequestRow> & Pick<AccountRequestRow, "id" | "status">): AccountRequestRow => ({
   reference: `RQ-${over.id}`, sourceSystemName: "HRMS", personName: `Person ${over.id}`, workEmail: `${over.id}@work.test`, mobile: null, position: "Cashier", branch: "Cainta",
@@ -88,6 +88,27 @@ describe("bulk create on the Account requests list", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("declines the selection with one reason and message, and shows what was skipped", async () => {
+    vi.mocked(bulkDeclineRequestsAction).mockResolvedValue({ ok: true, rows: [
+      { id: "a", reference: "RQ-a", personName: "Ada Santos", outcome: "declined" },
+      { id: "b", reference: "RQ-b", personName: "Ben Cruz", outcome: "skipped", reason: "Already created" },
+    ] });
+    view();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all requests" }));
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Decline 2 requests?")).toBeTruthy();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Reason"), "Duplicate request");
+    await userEvent.type(within(dialog).getByLabelText("Message to requesters (optional)"), "Use the old one");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Decline 2 requests" }));
+    expect(bulkDeclineRequestsAction).toHaveBeenCalledWith(["a", "b"], { reason: "Duplicate request", message: "Use the old one" });
+    const result = await screen.findByRole("dialog");
+    expect(within(result).getByText("Declined")).toBeTruthy();
+    expect(within(result).getByText("Skipped · Already created")).toBeTruthy();
+    await userEvent.click(within(result).getByRole("button", { name: "Done" }));
+    expect(screen.getByText("1 selected")).toBeTruthy();
+  });
+
   it("refuses more than 25 with the message and disables Create accounts", async () => {
     const many = Array.from({ length: 26 }, (_, i) => row({ id: `p${i}`, status: "new", personName: `Person ${i}` }));
     view(true, many);
@@ -100,5 +121,6 @@ describe("bulk create on the Account requests list", () => {
     view(false);
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Create accounts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
   });
 });
