@@ -52,9 +52,9 @@ describe("Administrator navigation journeys", () => {
     render(<AdminShell user={administrator}><div>Page content</div></AdminShell>);
 
     expect(screen.getByRole("link", { name: "Access" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "User management" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "System logs" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Activity log" }).getAttribute("href")).toBe("/my-logs");
+    expect(screen.getByRole("link", { name: "User Management" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "System Logs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Activity Log" }).getAttribute("href")).toBe("/my-logs");
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
 
@@ -68,7 +68,7 @@ describe("Administrator navigation journeys", () => {
     render(<AdminShell newAccountRequests={3} user={administrator}><div>Page content</div></AdminShell>);
 
     const text = document.querySelector('[data-slot="sidebar-content"]')!.textContent!;
-    const order = ["Access", "MANAGEMENT", "User management", "Account requests", "AUDIT", "System logs", "Activity log"];
+    const order = ["Access", "MANAGEMENT", "User Management", "Account Requests", "AUDIT", "System Logs", "Activity Log"];
     expect(order.map((label) => text.indexOf(label))).toEqual([...order.map((label) => text.indexOf(label))].sort((a, b) => a - b));
     expect(order.every((label) => text.includes(label))).toBe(true);
     expect(screen.getByLabelText("3 new")).toBeTruthy();
@@ -124,7 +124,7 @@ describe("Administrator navigation journeys", () => {
     expect(screen.getByText("Fitz Martin")).toBeTruthy();
     expect(screen.getByText("Staff/Employee")).toBeTruthy();
     expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
-    for (const label of ["Access", "User management", "System logs"]) {
+    for (const label of ["Access", "User Management", "System Logs"]) {
       expect(screen.queryByRole("link", { name: label })).toBeNull();
     }
   });

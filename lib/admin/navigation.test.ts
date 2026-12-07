@@ -6,9 +6,9 @@ describe("ADMIN_NAVIGATION", () => {
   it("gives every administrative destination a labelled, reachable entry point", () => {
     expect(ADMIN_NAVIGATION.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/admin/access", label: "Access" },
-      { href: "/admin/users", label: "User management" },
-      { href: "/admin/account-requests", label: "Account requests" },
-      { href: "/admin/system-logs", label: "System logs" },
+      { href: "/admin/users", label: "User Management" },
+      { href: "/admin/account-requests", label: "Account Requests" },
+      { href: "/admin/system-logs", label: "System Logs" },
     ]);
   });
 
@@ -21,11 +21,11 @@ describe("SIDEBAR_NAVIGATION", () => {
   it("adds My logs after the administrative destinations, then Audit log retention", () => {
     expect(SIDEBAR_NAVIGATION.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/admin/access", label: "Access" },
-      { href: "/admin/users", label: "User management" },
-      { href: "/admin/account-requests", label: "Account requests" },
-      { href: "/admin/system-logs", label: "System logs" },
-      { href: "/my-logs", label: "Activity log" },
-      { href: "/settings/log-retention", label: "Audit log retention" },
+      { href: "/admin/users", label: "User Management" },
+      { href: "/admin/account-requests", label: "Account Requests" },
+      { href: "/admin/system-logs", label: "System Logs" },
+      { href: "/my-logs", label: "Activity Log" },
+      { href: "/settings/log-retention", label: "Audit Log Retention" },
     ]);
   });
 });

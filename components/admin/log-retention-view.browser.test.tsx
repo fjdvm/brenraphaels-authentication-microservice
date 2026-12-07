@@ -61,7 +61,7 @@ describe("LogRetentionView", () => {
     render(<LogRetentionView canDelete deleteAction={deleteAction} download={download} previewAction={previewAction} schedule={schedule()} />);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Older than" }), "6");
-    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(previewAction).toHaveBeenCalledWith(6);
@@ -91,12 +91,30 @@ describe("LogRetentionView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete…" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Download JSON" }));
 
     expect(await within(dialog).findByText("Couldn't download the logs. Try again.")).toBeTruthy();
     expect((within(dialog).getByRole("button", { name: "Delete 40 events" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("opens the dialog at once with a skeleton while it counts", async () => {
+    let answer: (value: { status: "ok"; before: string; eventCount: number }) => void = () => {};
+    const previewAction = vi.fn(() => new Promise<{ status: "ok"; before: string; eventCount: number }>((resolve) => { answer = resolve; }));
+    const user = userEvent.setup();
+    render(<LogRetentionView canDelete deleteAction={vi.fn()} download={vi.fn()} previewAction={previewAction} schedule={schedule()} />);
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Save these logs first")).toBeTruthy();
+    expect(dialog.querySelector('[data-slot="skeleton"]')).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "Download JSON" }) as HTMLButtonElement).disabled).toBe(true);
+
+    answer({ status: "ok", before: "2026-06-07T16:00:00.000Z", eventCount: 40 });
+    expect(await within(dialog).findByText(/40 events up to June 7, 2026 will be deleted/)).toBeTruthy();
+    expect(dialog.querySelector('[data-slot="skeleton"]')).toBeNull();
   });
 
   it("says so when the schedule can't be read", () => {

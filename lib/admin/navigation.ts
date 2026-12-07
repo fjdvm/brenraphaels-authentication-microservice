@@ -20,22 +20,22 @@ export type AdministrativeDestination = {
 /** Administrator-only destinations; never shown to other Users. */
 export const ADMIN_NAVIGATION: readonly AdministrativeDestination[] = [
   { href: "/admin/access", label: "Access", icon: LayoutGrid },
-  { href: "/admin/users", label: "User management", icon: UserRound },
-  { href: ACCOUNT_REQUESTS_HREF, label: "Account requests", icon: UserRoundPlus },
-  { href: "/admin/system-logs", label: "System logs", icon: FileClock },
+  { href: "/admin/users", label: "User Management", icon: UserRound },
+  { href: ACCOUNT_REQUESTS_HREF, label: "Account Requests", icon: UserRoundPlus },
+  { href: "/admin/system-logs", label: "System Logs", icon: FileClock },
 ];
 
 /** Settings → Audit log retention. Admin and CEO reach it from the sidebar; a VP from the home page's account card. */
 export const LOG_RETENTION_DESTINATION: AdministrativeDestination = {
   href: "/settings/log-retention",
-  label: "Audit log retention",
+  label: "Audit Log Retention",
   icon: Archive,
 };
 
 /** Every User's own Activity log (the /my-logs page). Not in Figma; a reviewed addition from Spec#51. */
 export const MY_LOGS_DESTINATION: AdministrativeDestination = {
   href: "/my-logs",
-  label: "Activity log",
+  label: "Activity Log",
   icon: UserRoundClock,
 };
 
