@@ -118,3 +118,12 @@ normal Usernames, dual delivery, and retaining Created on personal-email failure
   Terminal requests return `409 { status }`, mapping Created to `account_created` or `login_sent` after confirmed delivery.
   Successful cancellation returns `200 { status: "cancelled" }`.
 - This uses the existing schema; no migration or production data change is needed.
+
+## Start date change (fjdvm/brenraphaels-authentication-microservice#361, hrms#664)
+
+- `POST /api/integrations/account-requests/{reference}/start-date` with `{ "startDate": "YYYY-MM-DD" }`. HRMS calls it after saving a Change start date, while the request is open.
+- The stored `startDate` changes; `neededFrom` never does. Administrators get one in-app notice per change, with the old and new dates.
+- Idempotent per request and date: repeating the same date answers `200` and changes and notifies nothing.
+- `200 { status }` on success (`requested`, or `seen`). A closed request answers `409 { status }` (`account_created`, `login_sent`, `cancelled` or `declined`), like remind and cancel, and nothing changes or notifies.
+- Same HRMS Basic authentication and `no-store` responses. Unknown references `404`, a malformed reference or date `400`, invalid credentials `401`, database unavailable `503`.
+- No schema change.
