@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   updateMany: vi.fn(),
   signInEmail: vi.fn(),
-  changePassword: vi.fn(),
+  getSession: vi.fn(),
+  replacePassword: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
   signOut: vi.fn(),
@@ -35,10 +36,14 @@ vi.mock("@/lib/auth/server", () => ({
   auth: {
     signIn: { email: mocks.signInEmail },
     signOut: mocks.signOut,
-    changePassword: mocks.changePassword,
+    getSession: mocks.getSession,
     requestPasswordReset: mocks.requestPasswordReset,
     resetPassword: mocks.resetPassword,
   },
+}));
+
+vi.mock("@/lib/auth/identity-provisioner", () => ({
+  createNeonAuthCredentialIssuer: () => ({ replacePassword: mocks.replacePassword }),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -211,7 +216,6 @@ describe("loginAction", () => {
 describe("changePasswordAction", () => {
   const validPasswordChange = (overrides: Record<string, string> = {}) => {
     const form = new FormData();
-    form.set("currentPassword", "temporary-password");
     form.set("password", "New-passw0rd");
     form.set("confirmation", "New-passw0rd");
     for (const [name, value] of Object.entries(overrides)) form.set(name, value);
@@ -230,7 +234,8 @@ describe("changePasswordAction", () => {
       isAdministrator: true,
       roleName: "Admin",
     });
-    mocks.changePassword.mockResolvedValue({ error: null });
+    mocks.getSession.mockResolvedValue({ data: { user: { id: "neon-user" }, session: { id: "this-session" } } });
+    mocks.replacePassword.mockResolvedValue(undefined);
     mocks.update.mockResolvedValue({});
   });
 
@@ -240,25 +245,34 @@ describe("changePasswordAction", () => {
     ["a password without a number", { password: "Password!", confirmation: "Password!" }, "Add at least one number."],
     ["a password without a special character", { password: "Passw0rd1", confirmation: "Passw0rd1" }, "Add at least one special character."],
     ["mismatched passwords", { confirmation: "different-password" }, "The new passwords don't match."],
-    ["the current password reused", { currentPassword: "Temp-passw0rd", password: "Temp-passw0rd", confirmation: "Temp-passw0rd" }, "Choose a password different from your current one."],
   ])("rejects %s", async (_case, fields, error) => {
     await expect(
       changePasswordAction({ error: null }, validPasswordChange(fields)),
     ).resolves.toEqual({ error });
 
-    expect(mocks.changePassword).not.toHaveBeenCalled();
+    expect(mocks.replacePassword).not.toHaveBeenCalled();
   });
 
-  it("rejects an incorrect temporary password", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+  it("refuses when the password can't be saved, and keeps the User awaiting first login", async () => {
+    mocks.replacePassword.mockRejectedValue(new Error("db down"));
 
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
-    ).resolves.toEqual({ error: "Your current password is incorrect." });
+    ).resolves.toEqual({ error: "Your password couldn't be saved. Try again." });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses when there is no central session", async () => {
+    mocks.getSession.mockResolvedValue({ data: null });
+
+    await expect(
+      changePasswordAction({ error: null }, validPasswordChange()),
+    ).resolves.toEqual({ error: "Your password couldn't be saved. Try again." });
+    expect(mocks.replacePassword).not.toHaveBeenCalled();
   });
 
   it("records password-change success and failure without passwords", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.replacePassword.mockRejectedValueOnce(new Error("db down"));
     await changePasswordAction({ error: null }, validPasswordChange());
     expect(mocks.record).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -268,7 +282,6 @@ describe("changePasswordAction", () => {
       }),
     );
 
-    mocks.changePassword.mockResolvedValue({ error: null });
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
     ).rejects.toThrow("redirect:/");
@@ -291,15 +304,13 @@ describe("changePasswordAction", () => {
     expect(mocks.record).not.toHaveBeenCalled();
   });
 
-  it("marks the User Active, revokes other sessions, and opens the portal", async () => {
+  it("marks the User Active, revokes other sessions but keeps this one, and opens the portal", async () => {
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
     ).rejects.toThrow("redirect:/");
 
-    expect(mocks.changePassword).toHaveBeenCalledWith({
-      currentPassword: "temporary-password",
-      newPassword: "New-passw0rd",
-      revokeOtherSessions: true,
+    expect(mocks.replacePassword).toHaveBeenCalledWith("neon-user", "New-passw0rd", {
+      keepSessionId: "this-session",
     });
     expect(mocks.update).toHaveBeenCalledWith({
       where: { id: "portal-user" },
@@ -525,7 +536,8 @@ describe("returning to a System after central login", () => {
       mustChangePassword: false,
     });
     mocks.signInEmail.mockResolvedValue({ error: null });
-    mocks.changePassword.mockResolvedValue({ error: null });
+    mocks.getSession.mockResolvedValue({ data: { user: { id: "neon-user" }, session: { id: "this-session" } } });
+    mocks.replacePassword.mockResolvedValue(undefined);
     mocks.update.mockResolvedValue({});
     vi.mocked(requirePasswordChangeUser).mockResolvedValue({
       id: "portal-user",
@@ -547,7 +559,6 @@ describe("returning to a System after central login", () => {
 
   const changeWith = (token?: string) => {
     const form = new FormData();
-    form.set("currentPassword", "temporary-password");
     form.set("password", "New-passw0rd");
     form.set("confirmation", "New-passw0rd");
     if (token !== undefined) form.set("ri", token);
@@ -584,10 +595,10 @@ describe("returning to a System after central login", () => {
   });
 
   it("does not resume before the password change has actually succeeded", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.replacePassword.mockRejectedValue(new Error("db down"));
 
     await expect(changeWith(issueReturnIntent(request))).resolves.toEqual({
-      error: "Your current password is incorrect.",
+      error: "Your password couldn't be saved. Try again.",
     });
   });
 
