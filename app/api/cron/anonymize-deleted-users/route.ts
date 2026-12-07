@@ -1,8 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runAnonymization } from "@/lib/anonymization/live.server";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function authorized(header: string | null): boolean {
   const secret = process.env.CRON_SECRET;
