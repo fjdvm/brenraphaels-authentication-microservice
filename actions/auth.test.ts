@@ -618,6 +618,80 @@ describe("resetPasswordAction", () => {
   });
 });
 
+describe("password reset attempt limit", () => {
+  const forgotForm = (email: string) => {
+    const form = new FormData();
+    form.set("email", email);
+    return form;
+  };
+  const resetForm = () => {
+    const form = new FormData();
+    form.set("token", "a-guessed-reset-token");
+    form.set("password", "New-passw0rd");
+    form.set("confirmation", "New-passw0rd");
+    return form;
+  };
+  const sent = { error: null, message: "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes." };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "https://portal.example.test";
+    process.env.NEON_AUTH_COOKIE_SECRET = "a-test-secret-that-is-at-least-thirty-two-characters";
+    mocks.requestPasswordReset.mockResolvedValue({ error: null });
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false });
+    mocks.resetPassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.queryRaw.mockResolvedValue([]);
+  });
+
+  it("refuses the sixth reset request from one address in an hour", async () => {
+    for (let i = 0; i < 5; i += 1) expect(await forgotPasswordAction({ error: null }, forgotForm(`p${i}@example.test`))).toEqual(sent);
+    mocks.requestPasswordReset.mockClear();
+
+    expect(await forgotPasswordAction({ error: null }, forgotForm("p9@example.test"))).toEqual({ error: "Too many attempts. Try again in 60 minutes." });
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+  });
+
+  it("silently sends no fourth email for one Email in an hour, with the usual reply", async () => {
+    for (let i = 0; i < 3; i += 1) {
+      mocks.address.mockResolvedValue(`198.51.100.${i}`);
+      await forgotPasswordAction({ error: null }, forgotForm("person@example.test"));
+    }
+    mocks.address.mockResolvedValue("198.51.100.200");
+    mocks.requestPasswordReset.mockClear();
+
+    expect(await forgotPasswordAction({ error: null }, forgotForm("Person@Example.test"))).toEqual(sent);
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+  });
+
+  it("does not count a reset request whose Email fails validation", async () => {
+    for (let i = 0; i < 10; i += 1) await forgotPasswordAction({ error: null }, forgotForm("not-an-email"));
+    expect(await forgotPasswordAction({ error: null }, forgotForm("person@example.test"))).toEqual(sent);
+  });
+
+  it("refuses the 11th reset attempt from one address without checking the token", async () => {
+    const invalid = { error: "This reset link is invalid or has expired. Request a new one." };
+    for (let i = 0; i < 10; i += 1) expect(await resetPasswordAction({ error: null }, resetForm())).toEqual(invalid);
+    mocks.queryRaw.mockClear();
+    mocks.resetPassword.mockClear();
+
+    expect(await resetPasswordAction({ error: null }, resetForm())).toEqual({ error: "Too many attempts. Try again in 15 minutes." });
+    expect(mocks.queryRaw).not.toHaveBeenCalled();
+    expect(mocks.resetPassword).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
+    expect(JSON.stringify(mocks.record.mock.calls.at(-1))).not.toContain("a-guessed-reset-token");
+  });
+
+  it("does not count a reset form with no token", async () => {
+    const empty = new FormData();
+    for (let i = 0; i < 12; i += 1) await resetPasswordAction({ error: null }, empty);
+    mocks.queryRaw.mockClear();
+    await resetPasswordAction({ error: null }, resetForm());
+    expect(mocks.queryRaw).toHaveBeenCalled();
+  });
+});
+
 describe("returning to a System after central login", () => {
   const request = {
     system: "CRMS",

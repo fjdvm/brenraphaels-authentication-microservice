@@ -239,6 +239,22 @@ export async function forgotPasswordAction(
   }
 
   const { email } = parsed.data;
+  const reply: FormState = {
+    error: null,
+    message:
+      "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
+  };
+
+  // Attempt limit (ticket #372). The per-Email limit is silent: the usual reply, no email.
+  const rules = attemptRules.forgot({ address: await clientAddress(), email });
+  const byAddress = await attemptLimiter.check([rules.address]);
+  const byEmail = byAddress.allowed ? await attemptLimiter.check([rules.email]) : byAddress;
+  if (!byEmail.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+    return byAddress.allowed ? reply : { error: tooManyAttemptsMessage(byAddress.retryAfterSeconds) };
+  }
+  await attemptLimiter.record([rules.address, rules.email]);
+
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true, isDeleted: true },
@@ -274,11 +290,7 @@ export async function forgotPasswordAction(
     });
   }
 
-  return {
-    error: null,
-    message:
-      "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
-  };
+  return reply;
 }
 
 export async function resetPasswordAction(
@@ -298,6 +310,15 @@ export async function resetPasswordAction(
   if (!parsed.success) {
     return { error: firstError(parsed.error) };
   }
+
+  // Attempt limit (ticket #372): checked before the token is looked up or tried.
+  const { address: perAddress } = attemptRules.reset({ address: await clientAddress() });
+  const decision = await attemptLimiter.check([perAddress]);
+  if (!decision.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
+    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
+  }
+  await attemptLimiter.record([perAddress]);
 
   const tokenUser = await getResetTokenUser(parsed.data.token);
   if (!tokenUser || tokenUser.isDeleted) {
