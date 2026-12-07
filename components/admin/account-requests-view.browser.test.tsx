@@ -10,7 +10,7 @@ import { AccountRequestsView } from "./account-requests-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/actions/account-requests", () => ({ seeAccountRequestAction: vi.fn(async () => {}), resendRequestLoginAction: vi.fn(async () => ({ error: null })), declineAccountRequestAction: vi.fn(async () => ({ error: null })) }));
-vi.mock("@/actions/account-requests-bulk", () => ({ bulkCreateRequestsAction: vi.fn() }));
+vi.mock("@/actions/account-requests-bulk", () => ({ bulkCreateRequestsAction: vi.fn(), bulkDeclineRequestsAction: vi.fn() }));
 import { declineAccountRequestAction, seeAccountRequestAction } from "@/actions/account-requests";
 
 const request = (overrides: Partial<AccountRequestRow> & Pick<AccountRequestRow, "id" | "status">): AccountRequestRow => ({

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AuditEventInput } from "@/lib/audit/events";
 import type { StatusDelivery } from "./delivery";
 
-const declineInput = z.object({
+export const declineInput = z.object({
   reason: z.string().trim().min(1, "A reason is required.").max(250),
   message: z.string().trim().max(5000).optional(),
 });

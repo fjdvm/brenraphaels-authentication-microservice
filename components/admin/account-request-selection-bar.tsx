@@ -11,11 +11,12 @@ type Props = {
   roleNames: string[];
   busy: boolean;
   onCreate: () => void;
+  onDecline: () => void;
   onClear: () => void;
 };
 
-/** Replaces the filter row while requests are selected: "N selected", the Roles, Create accounts, Clear. */
-export function AccountRequestSelectionBar({ selected, roleNames, busy, onCreate, onClear }: Props) {
+/** Replaces the filter row while requests are selected: "N selected", the Roles, Create accounts, Decline, Clear. */
+export function AccountRequestSelectionBar({ selected, roleNames, busy, onCreate, onDecline, onClear }: Props) {
   const tooMany = overLimit(selected);
   const roles = [...new Set(roleNames)].map(uiLabel).join(", ");
   return (
@@ -25,6 +26,7 @@ export function AccountRequestSelectionBar({ selected, roleNames, busy, onCreate
       {tooMany ? <span className="text-badge-danger-foreground" role="alert">{BULK_LIMIT_MESSAGE}</span> : null}
       <span className="ml-auto flex items-center gap-2">
         <Button disabled={busy || tooMany} onClick={onCreate} size="row" type="button" variant="identity">Create accounts</Button>
+        <Button disabled={busy || tooMany} onClick={onDecline} size="row" type="button" variant="row-danger">Decline</Button>
         <Button disabled={busy} onClick={onClear} size="row" type="button" variant="outline">Clear</Button>
       </span>
     </div>

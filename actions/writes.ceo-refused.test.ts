@@ -26,6 +26,7 @@ vi.mock("@/lib/auth/server", () => ({ auth: { getSession: mocks.getSession } }))
 vi.mock("@/lib/db/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique } } }));
 vi.mock("@/lib/account-requests/fulfillment.server", () => ({ markRequestSeen: mocks.requestWrite, fulfillAccountRequest: mocks.requestWrite, resendRequestLogin: mocks.requestWrite }));
 vi.mock("@/lib/account-requests/bulk.server", () => ({ bulkCreateAccountRequests: mocks.requestWrite }));
+vi.mock("@/lib/account-requests/bulk-decline.server", () => ({ bulkDeclineAccountRequests: mocks.requestWrite }));
 vi.mock("@/lib/account-requests/decline.server", () => ({ declineRequest: mocks.requestWrite }));
 vi.mock("@/lib/cache/portal-reads", () => ({ invalidatePortalReads: vi.fn() }));
 vi.mock("@/lib/admin/user-provisioning.server", () => ({ createProductionProvisioningPorts: mocks.provisioning }));
@@ -42,7 +43,7 @@ import {
   restoreUserAction,
   updateUserAccessAction,
 } from "./users";
-import { bulkCreateRequestsAction } from "./account-requests-bulk";
+import { bulkCreateRequestsAction, bulkDeclineRequestsAction } from "./account-requests-bulk";
 import {
   createRequestUserAction,
   declineAccountRequestAction,
@@ -85,6 +86,7 @@ describe("a CEO is refused every User and Account request write", () => {
     ["create an account from a request", () => createRequestUserAction("r-1", { error: null, fieldErrors: {} }, form())],
     ["resend a request's login details", () => resendRequestLoginAction("r-1")],
     ["bulk create accounts from requests", () => bulkCreateRequestsAction(["r-1", "r-2"])],
+    ["bulk decline requests", () => bulkDeclineRequestsAction(["r-1"], { reason: "Duplicate request" })],
     ["decline a request", () => declineAccountRequestAction("r-1", { reason: "Duplicate request" })],
   ];
 

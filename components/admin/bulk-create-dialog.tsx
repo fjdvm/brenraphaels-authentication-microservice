@@ -7,6 +7,7 @@ import { bulkCreateRequestsAction } from "@/actions/account-requests-bulk";
 import type { BulkOutcome } from "@/lib/account-requests/bulk";
 import type { AccountRequestRow } from "@/lib/admin/account-requests";
 import { useReportLoading } from "@/hooks/use-loading-bar";
+import { BulkResultList } from "./bulk-result-list";
 import { uiLabel } from "@/lib/utils/ui-label";
 
 type Props = {
@@ -44,18 +45,7 @@ export function BulkCreateDialog({ requests, open, onOpenChange, onDone }: Props
           <>
             <DialogHeader description={`${created} created, ${rows.length - created} skipped. Skipped requests stay selected.`} title="Bulk create result" />
             <DialogBody>
-              <ul className="flex flex-col divide-y divide-table-divider text-sm">
-                {rows.map((row) => (
-                  <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5" key={row.id}>
-                    <span className="font-semibold text-foreground">{row.personName}</span>
-                    <span className="text-xs text-on-surface-variant">{row.reference}</span>
-                    <span className={row.outcome === "created" ? "ml-auto text-badge-success-foreground" : "ml-auto text-badge-warning-foreground"}>
-                      {row.outcome === "created" ? `Created · ${row.username}` : `Skipped · ${row.reason}`}
-                    </span>
-                    {row.outcome === "skipped" && row.message ? <span className="basis-full text-xs text-on-surface-variant">{row.message}</span> : null}
-                  </li>
-                ))}
-              </ul>
+              <BulkResultList rows={rows} />
             </DialogBody>
             <DialogFooter><DialogClose asChild><Button type="button" variant="identity">Done</Button></DialogClose></DialogFooter>
           </>

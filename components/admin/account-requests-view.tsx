@@ -29,9 +29,11 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { moduleLabel, sortModules, uiLabel } from "@/lib/utils/ui-label";
 import { useReportLoading } from "@/hooks/use-loading-bar";
+import { DECLINE_REASONS } from "@/lib/account-requests/decline-reasons";
 import { isSelectable } from "@/lib/account-requests/selection";
 import { AccountRequestSelectionBar } from "./account-request-selection-bar";
 import { BulkCreateDialog } from "./bulk-create-dialog";
+import { BulkDeclineDialog } from "./bulk-decline-dialog";
 import { useRequestSelection } from "./use-request-selection";
 
 type Props = {
@@ -114,6 +116,7 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
   const searchId = useId();
   const clock = new Date(now);
   const [bulkTargets, setBulkTargets] = useState<AccountRequestRow[] | null>(null);
+  const [declineTargets, setDeclineTargets] = useState<AccountRequestRow[] | null>(null);
   const visible = requests ? queryRequests(requests, { tab, query, role, system, requester }, sort, systems) : [];
   const selection = useRequestSelection(visible, canWrite);
 
@@ -183,7 +186,7 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
         }))}
       >
         {selection.selected.size > 0 ? (
-          <AccountRequestSelectionBar selected={selection.selected} roleNames={selectedRequests.map((request) => request.roleName)} busy={busy} onCreate={() => setBulkTargets(selectedRequests)} onClear={selection.clear} />
+          <AccountRequestSelectionBar selected={selection.selected} roleNames={selectedRequests.map((request) => request.roleName)} busy={busy} onCreate={() => setBulkTargets(selectedRequests)} onDecline={() => setDeclineTargets(selectedRequests)} onClear={selection.clear} />
         ) : (
         <div className="flex flex-wrap items-center gap-3">
           <label className={cn(field, "w-full focus-within:ring-2 focus-within:ring-ring sm:w-60")} htmlFor={searchId}>
@@ -282,6 +285,9 @@ export function AccountRequestsView({ heading, requests, systems, now, initialRe
         when they hire someone. Only admins can create the account.
       </p>
 
+      {canWrite ? (
+        <BulkDeclineDialog requests={declineTargets ?? []} open={declineTargets !== null} onOpenChange={(next) => !next && setDeclineTargets(null)} onDone={(rows) => { selection.keepSkipped(rows); router.refresh(); }} />
+      ) : null}
       {canWrite ? (
         <BulkCreateDialog requests={bulkTargets ?? []} open={bulkTargets !== null} onOpenChange={(next) => !next && setBulkTargets(null)} onDone={(rows) => { selection.keepSkipped(rows); router.refresh(); }} />
       ) : null}
@@ -387,8 +393,6 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
     </DialogContent>
   );
 }
-
-const DECLINE_REASONS = ["Already has an account", "Duplicate request", "Details are incorrect", "Not needed anymore", "Other"] as const;
 
 /** Figma "Portal · Decline request dialog". */
 function DeclineDialog({ onDecline, requester }: { onDecline: (input: { reason: string; message?: string }) => Promise<string | null>; requester: string }) {
