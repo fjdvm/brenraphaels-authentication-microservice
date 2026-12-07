@@ -341,13 +341,16 @@ export async function handleValidate(
     );
   }
 
+  // The tour mark rides beside `staff`, never inside it: a reader that ignores unknown fields is unaffected.
+  const { tourEligible, ...staff } = result.staff;
   return Response.json(
     {
       active: true,
       user_id: result.userId,
       system: result.system,
       module: result.module,
-      staff: { ...result.staff, id: result.userId },
+      staff: { ...staff, id: result.userId },
+      tour_eligible: tourEligible === true,
     },
     { headers: NO_STORE },
   );

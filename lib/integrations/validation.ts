@@ -2,7 +2,7 @@ import { canReadShopSettings } from "@/lib/auth/role-authority";
 import { hashToken, safeEqual } from "./tokens";
 import type { HandoffPorts, IntegrationSessionRecord } from "./handoff";
 
-export type StaffProfile = { name: string; username: string; email: string; role: string };
+export type StaffProfile = { name: string; username: string; email: string; role: string; /** The User was created after the tour shipped; sent to HRMS as `tour_eligible`, not as part of `staff`. */ tourEligible?: boolean };
 
 export type StoredIntegrationSession = IntegrationSessionRecord & { revokedAt: Date | null };
 
