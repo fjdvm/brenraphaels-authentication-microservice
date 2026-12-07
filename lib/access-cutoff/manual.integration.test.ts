@@ -8,13 +8,15 @@ import { deactivateUser } from "./deactivate";
 import type { ManualPorts } from "./manual";
 import { reactivateUser } from "./reactivate";
 import { isRefused } from "./rule";
+import { createNoticeStore } from "./notice-store";
 import { createCutOffStore } from "./store";
 
 const db = new PGlite();
 const audits: AuditEventInput[] = [];
 let clock = new Date("2026-12-10T02:00:00Z");
 const query = async <T>(sql: Prisma.Sql): Promise<T[]> => (await db.query<T>(sql.text, [...sql.values])).rows;
-const store = createCutOffStore({ query });
+const store = createNoticeStore({ query });
+const notices: unknown[] = [];
 const names: Record<string, { roleName: string; displayName: string }> = {
   root: { roleName: "Admin", displayName: "Root Admin" },
   root2: { roleName: "Admin", displayName: "Second Admin" },
@@ -26,8 +28,9 @@ const ports: ManualPorts = {
     const rows = await db.query<{ username: string; isDeleted: boolean; cutOffAt: Date | null }>(`SELECT username, "isDeleted", "cutOffAt" FROM "User" WHERE id = $1`, [id]);
     return rows.rows[0] ?? null;
   },
-  setCutOff: store.setCutOff,
-  clearCutOff: store.clearCutOff,
+  setCutOff: store.setCutOffWithNotice,
+  clearCutOff: store.clearCutOffWithNotice,
+  startNotice: (delivery) => { notices.push(delivery.payload); },
   audit: async (event) => { audits.push(event); },
   now: () => clock,
 };
@@ -44,7 +47,7 @@ const refused = async (id: string) => {
 };
 
 beforeAll(async () => {
-  for (const migration of ["20261003000000_init", "20261005000000_administrator_role_authority", "20261007000000_system_handoff", "20261112000000_module_retirement", "20261114000000_account_requests", "20261115000000_account_request_fulfillment", "20261116000000_account_request_decline", "20261206000000_user_access_cutoff", "20261208000000_user_manual_deactivation"]) {
+  for (const migration of ["20261003000000_init", "20261005000000_administrator_role_authority", "20261007000000_system_handoff", "20261112000000_module_retirement", "20261114000000_account_requests", "20261115000000_account_request_fulfillment", "20261116000000_account_request_decline", "20261206000000_user_access_cutoff", "20261208000000_user_manual_deactivation", "20261209000000_access_cutoff_notice"]) {
     await db.exec(readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"));
   }
   await db.exec(`
@@ -149,4 +152,62 @@ it("does not accept HRMS-only or unknown reasons, or an over-long remark, at the
   await expect(db.query(`UPDATE "User" SET "cutOffRemark" = $1 WHERE id = 'ada'`, ["x".repeat(301)])).rejects.toThrow();
   await db.query(`UPDATE "User" SET "cutOffReason" = 'Other', "cutOffRemark" = $1 WHERE id = 'ada'`, ["x".repeat(300)]);
   await db.query(`UPDATE "User" SET "cutOffReason" = NULL, "cutOffRemark" = NULL WHERE id = 'ada'`);
+});
+
+// --- Notices to HRMS (ticket #357) ---
+const outbox = async () => (await db.query<{ id: string; userId: string; payload: Record<string, unknown> }>(`SELECT id, "userId", payload FROM "AccessCutOffNotice" ORDER BY "createdAt", id`)).rows;
+const reset = async () => { await db.exec(`DELETE FROM "AccessCutOffNotice"; UPDATE "User" SET "cutOffAt" = NULL, "cutOffReason" = NULL, "cutOffRequestedBy" = NULL, "cutOffRemark" = NULL, "cutOffSetAt" = NULL`); notices.length = 0; clock = new Date("2026-12-10T02:00:00Z"); };
+
+it("queues exactly one notice for a deactivation, with the stated fields and never the remark", async () => {
+  await reset();
+  const remark = "Confidential cash variance note";
+  expect((await deactivateUser("ada", "root", input("now", { remark }), ports)).ok).toBe(true);
+
+  const [row, ...rest] = await outbox();
+  expect(rest).toEqual([]);
+  expect(row.payload).toEqual({
+    id: row.id, reference: null, workEmail: "ada@brenraphaels.ph", state: "deactivated", cutOffAt: "2026-12-10T02:00:00.000Z",
+    reason: "Suspended", actor: "Root Admin", occurredAt: "2026-12-10T02:00:00.000Z",
+  });
+  expect(notices).toEqual([row.payload]);
+  expect(JSON.stringify(row)).not.toContain("Confidential");
+  expect(JSON.stringify(notices)).not.toContain(remark);
+});
+
+it("tells HRMS the Account request reference when the User came from one, and the work email always", async () => {
+  await reset();
+  await db.query(`INSERT INTO "System" (id,name,url,"backendSecretHash") VALUES ('hrms','HRMS','https://hrms.test','x') ON CONFLICT DO NOTHING`);
+  await db.exec(`INSERT INTO "AccountRequest" (id,reference,"sourceSystemId","personName","workEmail","personalEmail",position,branch,"startDate","roleId","moduleIds","neededFrom","requesterName",status,"createdUserId","updatedAt")
+    VALUES ('a1','RQ-0007','hrms','Ben Reyes','ben@brenraphaels.ph','b@example.com','Staff','Main','2026-12-01','staff','{}','2026-11-30','HR','created','ben',now())`);
+
+  await deactivateUser("ben", "root", input("now"), ports);
+
+  expect((await outbox())[0].payload).toMatchObject({ reference: "RQ-0007", workEmail: "ben@brenraphaels.ph" });
+});
+
+it("says scheduled for a future moment, sends one notice when it replaces another, and reactivated when it is lifted", async () => {
+  await reset();
+  await deactivateUser("ada", "root", input("2026-12-12T18:00"), ports);
+  await deactivateUser("ada", "root", input("2026-12-14T09:30", { reason: "Other" }), ports);
+  await reactivateUser("ada", "root", ports);
+
+  const states = (await outbox()).map((row) => row.payload);
+  expect(states.map((payload) => payload.state)).toEqual(["scheduled", "scheduled", "reactivated"]);
+  expect(states[0]).toMatchObject({ cutOffAt: "2026-12-12T10:00:00.000Z", reason: "Suspended" });
+  expect(states[1]).toMatchObject({ cutOffAt: "2026-12-14T01:30:00.000Z", reason: "Other" });
+  expect(states[2]).toMatchObject({ cutOffAt: null, reason: null, actor: "Root Admin" });
+  expect(notices).toHaveLength(3);
+  expect(new Set((await outbox()).map((row) => row.id)).size).toBe(3);
+});
+
+it("queues nothing for a refusal, a CEO, a repeat reactivation or an HRMS cut-off", async () => {
+  await reset();
+  await deactivateUser("root", "root", input("now"), ports);
+  await deactivateUser("gone", "root", input("now"), ports);
+  await deactivateUser("ada", "ceo", input("now"), ports);
+  await reactivateUser("ada", "root", ports);
+  await createCutOffStore({ query }).setCutOff("ada", clock, clock, "Resigned", "HR Manager");
+
+  expect(await outbox()).toEqual([]);
+  expect(notices).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import { canWrite } from "@/lib/auth/role-authority";
+import type { StatusDelivery } from "@/lib/account-requests/delivery";
 import type { AuditEventInput } from "@/lib/audit/events";
 import { formatCutOffMoment } from "./display";
 import type { CutOffReason } from "./rule";
@@ -8,10 +9,15 @@ export type ManualPorts = {
   /** The acting User as stored right now, so a demoted, Deleted or CEO actor is refused. */
   findActor(id: string): Promise<{ isDeleted: boolean; roleName: string; displayName: string } | null>;
   findTarget(id: string): Promise<{ username: string; isDeleted: boolean; cutOffAt: Date | null } | null>;
-  /** The shared #343 cut-off, with the last-Administrator guard in the same statement. Null when nothing changed. */
-  setCutOff(userId: string, moment: Date, now: Date, reason: CutOffReason, requestedBy: string, remark: string): Promise<Date | null>;
-  /** Clears the cut-off of a non-Deleted User, passed or not. Returns false when there was nothing to clear. */
-  clearCutOff(id: string): Promise<boolean>;
+  /**
+   * The shared #343 cut-off, with the last-Administrator guard in the same statement, and its notice to HRMS saved in that statement
+   * too. The notice never carries the remark. Null when nothing changed.
+   */
+  setCutOff(userId: string, moment: Date, now: Date, reason: CutOffReason, actor: string, remark: string): Promise<{ moment: Date; delivery: StatusDelivery } | null>;
+  /** Clears the cut-off of a non-Deleted User, passed or not, and saves the "reactivated" notice in the same statement. Null when there was nothing to clear. */
+  clearCutOff(id: string, now: Date, actor: string): Promise<StatusDelivery | null>;
+  /** Sends a committed notice to HRMS in the background, retrying until it is acknowledged. The Administrator's own action never repeats the in-app notice. */
+  startNotice(delivery: StatusDelivery): void;
   audit(event: AuditEventInput): Promise<void>;
   now(): Date;
 };

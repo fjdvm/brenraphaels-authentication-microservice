@@ -13,9 +13,9 @@ export async function reactivateUser(targetId: string, administratorId: string, 
 
   const target = await ports.findTarget(targetId);
   if (!target) return refusal("That User no longer exists.", "Target User not found", false);
-  if (target.isDeleted || target.cutOffAt === null || !(await ports.clearCutOff(targetId))) {
-    return refusal(`${target.username} is not deactivated.`, "Target had no cut-off to reactivate");
-  }
+  const delivery = target.isDeleted || target.cutOffAt === null ? null : await ports.clearCutOff(targetId, ports.now(), checked.actor.displayName);
+  if (!delivery) return refusal(`${target.username} is not deactivated.`, "Target had no cut-off to reactivate");
+  ports.startNotice(delivery);
 
   await ports.audit({ action: ACTION, outcome: "SUCCESS", actorId: administratorId, targetUserId: targetId, detail: `Reactivated ${target.username}` });
 
