@@ -181,15 +181,40 @@ function DeleteLogs({ download, preview, remove }: { download: NonNullable<Props
             ))}
           </select>
         </label>
-        <Button disabled={step.kind === "loading"} onClick={() => void start()} type="button" variant="danger">
-          Delete…
+        <Button disabled={open} onClick={() => void start()} type="button" variant="danger">
+          Delete
         </Button>
       </div>
 
       <Dialog onOpenChange={(next) => (next ? undefined : setStep({ kind: "closed" }))} open={open}>
         <DialogContent className="max-w-130">
           {step.kind === "loading" ? (
-            <DialogHeader description="Counting the logs…" title="Delete logs" />
+            // Opens at once in its final shape; only the count is still arriving.
+            <>
+              <DialogHeader
+                description={
+                  <>
+                    <span aria-hidden="true" className="mt-1 block h-4 w-72 max-w-full animate-pulse rounded-md bg-accent" data-slot="skeleton" />
+                    <span className="sr-only">Counting the logs…</span>
+                  </>
+                }
+                title="Save these logs first"
+              />
+              <DialogBody className="flex flex-col gap-3">
+                <Button className="self-start" disabled type="button" variant="outline">
+                  Download JSON
+                </Button>
+              </DialogBody>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button disabled type="button" variant="danger">
+                  <span aria-hidden="true" className="block h-4 w-24 animate-pulse rounded-md bg-destructive-foreground/40" />
+                  <span className="sr-only">Delete</span>
+                </Button>
+              </DialogFooter>
+            </>
           ) : step.kind === "error" ? (
             <>
               <DialogHeader description={step.message} title="Delete logs" />
