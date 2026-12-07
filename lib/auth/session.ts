@@ -5,7 +5,7 @@ import { forbidden, redirect } from "next/navigation";
 import { isRefused } from "@/lib/access-cutoff/rule";
 import { prisma } from "@/lib/db/prisma";
 
-import { canView, canWrite } from "./role-authority";
+import { canOpenLogRetention, canView, canWrite } from "./role-authority";
 
 import { auth } from "./server";
 
@@ -107,6 +107,17 @@ export async function requireAdministrator(): Promise<PortalUser> {
 
   if (user.mustChangePassword) {
     redirect("/change-password");
+  }
+
+  return user;
+}
+
+/** Audit log retention: Admin, CEO and VP may open it and download; only Admin may delete there (requireFullAccess). */
+export async function requireLogRetentionViewer(): Promise<PortalUser> {
+  const user = await requirePortalUser();
+
+  if (!canOpenLogRetention(user.roleName)) {
+    redirect("/");
   }
 
   return user;

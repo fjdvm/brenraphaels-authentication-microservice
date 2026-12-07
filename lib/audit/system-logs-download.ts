@@ -11,7 +11,7 @@ function filename(disposition: string | null): string {
   return disposition?.match(/filename="([^"]+)"/)?.[1] ?? FALLBACK_FILENAME;
 }
 
-function save(file: Blob, name: string) {
+export function save(file: Blob, name: string) {
   const href = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = href;
