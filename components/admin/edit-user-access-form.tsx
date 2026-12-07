@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState, type SyntheticEvent } from "
 import { toast } from "sonner";
 
 import { AccessCutOffStatus } from "@/components/admin/access-cut-off-status";
-import { LiftDisableButton } from "@/components/admin/lift-disable-button";
+import { ReactivateButton } from "@/components/admin/reactivate-button";
 import { ModuleAccessMatrix } from "@/components/admin/module-access-matrix";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -21,8 +21,8 @@ import { uiLabel } from "@/lib/utils/ui-label";
 import { useReportLoading } from "@/hooks/use-loading-bar";
 
 type EditUserAccessFormProps = {
-  /** Lifts a disable or a scheduled cut-off from this dialog; the dialog only opens for Full access. */
-  liftDisable: (userId: string) => Promise<{ error: string | null }>;
+  /** Reactivates from this dialog; the dialog only opens for Full access. */
+  reactivate: (userId: string) => Promise<{ error: string | null }>;
   action: (previous: EditUserAccessFormState, formData: FormData) => Promise<EditUserAccessFormState>;
   user: {
     id: string;
@@ -44,7 +44,7 @@ const USER_MANAGEMENT = "/admin/users";
  * Figma "Portal · Edit access dialog", open over User management. Closing it returns there.
  * The Role picker is not in the Figma frame; it keeps the Administrator's ability to change a Role.
  */
-export function EditUserAccessForm({ action, liftDisable, user, roles, systems }: EditUserAccessFormProps) {
+export function EditUserAccessForm({ action, reactivate, user, roles, systems }: EditUserAccessFormProps) {
   const router = useRouter();
   const [settled, formAction, isPending] = useActionState(async (previous: EditUserAccessFormState, formData: FormData) => {
     const result = await action(previous, formData);
@@ -109,9 +109,9 @@ export function EditUserAccessForm({ action, liftDisable, user, roles, systems }
               {cutOff ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-badge-danger px-4 py-3" role="status">
                   <AccessCutOffStatus cutOff={user.cutOff} now={now} />
-                  <LiftDisableButton
-                    action={liftDisable}
-                    disabled={cutOff.state === "disabled"}
+                  <ReactivateButton
+                    action={reactivate}
+                    cutOff={user.cutOff!}
                     name={`${user.firstName} ${user.lastName}`}
                     userId={user.id}
                     username={user.username}

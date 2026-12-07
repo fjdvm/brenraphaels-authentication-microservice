@@ -36,6 +36,12 @@ Set, replace and withdraw are Audit Events (`user.access_cutoff_requested`, `use
 
 `20261206000000_user_access_cutoff` is additive and nullable. Apply it before deploying code that reads `cutOffAt`.
 
-## Administrators lifting a cut-off by hand
+## Administrators deactivating and reactivating by hand (ticket #356)
 
-For a User HRMS cannot reach, an Administrator (Full access) can lift a disable or a scheduled cut-off from User management or the User's access dialog. It confirms first, clears the stored moment (nothing else about the User changes) and logs `user.access_cutoff_lifted` with the Administrator as actor. A CEO sees the Disabled badge, the reason and the "Access ends" line (Manila time) but no control; the server action refuses them with 403 (ADR-0006) and the lift itself re-checks Full access. Resend credentials and Restore are hidden while a User is Disabled.
+Administrators (Full access) get **Deactivate** and **Reactivate** on each row in User management, reusing the cut-off above with no second state. The UI word is Deactivated.
+
+- **Deactivate** asks for a reason (`Suspended` or `Other`; HRMS's reasons stay HRMS-only), a required remark of up to 300 characters (letters, numbers and basic punctuation) and a cut-off of now or a future date and time in Manila time. A new cut-off replaces one that has not happened yet, including one HRMS set. Refused with a clear message: yourself, a Deleted User, someone already Deactivated, a past date, and the last working Administrator.
+- **Reactivate** shows who deactivated the account, when, the reason and the remark. It clears the cut-off whether it has passed or not, so sign-in works again with the same password and Module access, and it works on one HRMS set. It is idempotent.
+- Resend credentials and Restore are hidden for a Deactivated User. A CEO sees the state and the Deactivated tab but no control; the server actions refuse a CEO or any other role with 403 and the rules check Full access again (ADR-0006).
+- Logs: both reuse the catalog's `user.access_cutoff_requested` (Deactivated, scheduled, replaced) and `user.access_cutoff_withdrawn` (Reactivated), with the Administrator as actor. The remark is in the log line only; it is not sent to HRMS or in any notice.
+- Migration `20261208000000_user_manual_deactivation` is additive and nullable (`cutOffRemark`, `cutOffSetAt`) and widens the reason CHECK to add Suspended and Other. Apply it before deploying; it needs the owner's approval for the exact production command.

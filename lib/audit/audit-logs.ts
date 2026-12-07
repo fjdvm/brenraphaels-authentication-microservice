@@ -158,7 +158,6 @@ const CATALOG: Record<AuditAction, { action: string; label: string }> = {
   "access.revoke": { action: "access_grant.revoked", label: "Revoked Module access" },
   "user.access_cutoff_requested": { action: "user.access_cutoff_requested", label: "Requested access cut-off" },
   "user.access_cutoff_withdrawn": { action: "user.access_cutoff_withdrawn", label: "Withdrew access cut-off" },
-  "user.access_cutoff_lifted": { action: "user.access_cutoff_lifted", label: "Lifted access cut-off" },
   "integration.authorize": { action: "system.handoff_authorized", label: "Authorized a System sign-in" },
   "integration.exchange": { action: "system.handoff_exchanged", label: "Exchanged a System sign-in code" },
   "integration.validate": { action: "system.handoff_denied", label: "Denied a System request" },
@@ -248,7 +247,8 @@ function filterParams(filters: AuditLogFilters, params = new URLSearchParams()):
 const ANONYMOUS_ACTOR = { type: "anonymous", id: "unauthenticated", display_name: "Unauthenticated visitor" };
 const PORTAL_TARGET = { type: "portal", id: "portal", display_name: "Portal" };
 
-const MAX_DETAIL_LENGTH = 200;
+// Room for a manual Deactivate remark of up to 300 characters and its prefix.
+const MAX_DETAIL_LENGTH = 400;
 
 function sanitizeDetail(detail: string | null | undefined): string | null {
   if (!detail) {

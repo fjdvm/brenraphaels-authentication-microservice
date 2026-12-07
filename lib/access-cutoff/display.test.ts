@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeCutOff, formatCutOffMoment, toCutOffView } from "./display";
+import { describeCutOff, formatCutOffDay, formatCutOffMoment, toCutOffView } from "./display";
 
 const now = new Date("2026-12-01T00:00:00Z");
 
@@ -39,9 +39,20 @@ describe("formatCutOffMoment", () => {
 });
 
 describe("toCutOffView", () => {
-  it("carries the moment as an ISO instant and drops an unknown reason", () => {
-    expect(toCutOffView(new Date("2026-12-31T15:59:00Z"), "Resigned")).toEqual({ at: "2026-12-31T15:59:00.000Z", reason: "Resigned" });
-    expect(toCutOffView(new Date(), "Quit")).toBeNull();
-    expect(toCutOffView(null, "Resigned")).toBeNull();
+  const stored = { cutOffAt: new Date("2026-12-31T15:59:00Z"), cutOffReason: "Suspended", cutOffRequestedBy: "Jude Nitram", cutOffSetAt: new Date("2026-12-05T01:00:00Z"), cutOffRemark: "Cash variance" };
+
+  it("carries the moment as an ISO instant with who, when and the remark", () => {
+    expect(toCutOffView(stored)).toEqual({ at: "2026-12-31T15:59:00.000Z", reason: "Suspended", by: "Jude Nitram", setAt: "2026-12-05T01:00:00.000Z", remark: "Cash variance" });
+  });
+
+  it("drops an unknown reason and a missing moment", () => {
+    expect(toCutOffView({ ...stored, cutOffReason: "Quit" })).toBeNull();
+    expect(toCutOffView({ ...stored, cutOffAt: null })).toBeNull();
+  });
+});
+
+describe("formatCutOffDay", () => {
+  it("names the day in Manila time", () => {
+    expect(formatCutOffDay(new Date("2026-12-04T17:00:00Z"))).toBe("Dec 5, 2026");
   });
 });

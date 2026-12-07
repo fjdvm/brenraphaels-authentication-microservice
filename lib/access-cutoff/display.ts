@@ -1,7 +1,17 @@
 import { CUTOFF_REASONS, isDisabled, type CutOffReason } from "./rule";
 
 /** What the Portal screens know about a User's cut-off. `at` is an ISO instant so it crosses to client components. */
-export type CutOffView = { at: string; reason: CutOffReason };
+export type CutOffView = {
+  at: string;
+  reason: CutOffReason;
+  /** Who recorded it (HRMS's requester or the Administrator) and when, for the Reactivate dialog. */
+  by?: string | null;
+  setAt?: string | null;
+  /** An Administrator's remark, from a manual Deactivate only. */
+  remark?: string | null;
+};
+
+type StoredCutOff = { cutOffAt: Date | null; cutOffReason: string | null; cutOffRequestedBy: string | null; cutOffSetAt: Date | null; cutOffRemark: string | null };
 
 export type CutOffDisplay = {
   /** Disabled now, or scheduled for later. */
@@ -12,10 +22,21 @@ export type CutOffDisplay = {
 };
 
 /** The stored moment and reason as the screens carry them; the reason is checked in the database, so an unknown one means no cut-off. */
-export function toCutOffView(cutOffAt: Date | null, reason: string | null): CutOffView | null {
-  if (!cutOffAt || !CUTOFF_REASONS.includes(reason as CutOffReason)) return null;
+export function toCutOffView(stored: StoredCutOff): CutOffView | null {
+  if (!stored.cutOffAt || !CUTOFF_REASONS.includes(stored.cutOffReason as CutOffReason)) return null;
 
-  return { at: cutOffAt.toISOString(), reason: reason as CutOffReason };
+  return {
+    at: stored.cutOffAt.toISOString(),
+    reason: stored.cutOffReason as CutOffReason,
+    by: stored.cutOffRequestedBy,
+    setAt: stored.cutOffSetAt?.toISOString() ?? null,
+    remark: stored.cutOffRemark,
+  };
+}
+
+/** "Dec 5, 2026" in Manila time, for "Deactivated by <name> on <day>". */
+export function formatCutOffDay(moment: Date): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric" }).format(moment);
 }
 
 /** Manila time, the zone HR works in, whatever the Administrator's browser says. */

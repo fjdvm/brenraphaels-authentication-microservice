@@ -30,10 +30,10 @@ vi.mock("@/lib/cache/portal-reads", () => ({ invalidatePortalReads: vi.fn() }));
 vi.mock("@/lib/admin/user-provisioning.server", () => ({ createProductionProvisioningPorts: mocks.provisioning }));
 vi.mock("@/lib/admin/user-lifecycle.server", () => ({ createProductionLifecyclePorts: mocks.lifecycle }));
 vi.mock("@/lib/admin/credential-resend.server", () => ({ createProductionResendPorts: mocks.resend }));
-vi.mock("@/lib/access-cutoff/lift.server", () => ({ createProductionLiftPorts: mocks.lift }));
+vi.mock("@/lib/access-cutoff/manual.server", () => ({ createProductionManualPorts: mocks.lift }));
 vi.mock("@/lib/admin/user-access.server", () => ({ createProductionAccessPorts: mocks.access }));
 
-import { liftCutOffAction } from "./access-cutoff";
+import { deactivateUserAction, reactivateUserAction } from "./access-cutoff";
 import {
   createUserAction,
   deleteUserAction,
@@ -76,7 +76,8 @@ describe("a CEO is refused every User and Account request write", () => {
     ["update access", () => updateUserAccessAction({ error: null, saved: false, fieldErrors: {} }, form())],
     ["delete", () => deleteUserAction({ error: null }, form())],
     ["restore", () => restoreUserAction({ error: null }, form())],
-    ["lift a disable", () => liftCutOffAction("u-2")],
+    ["deactivate", () => deactivateUserAction("u-2", { reason: "Suspended", remark: "Pending review.", when: "now" })],
+    ["reactivate", () => reactivateUserAction("u-2")],
     ["resend credentials", () => resendCredentialsAction("u-2")],
     ["mark a request Seen", () => seeAccountRequestAction("r-1")],
     ["create an account from a request", () => createRequestUserAction("r-1", { error: null, fieldErrors: {} }, form())],

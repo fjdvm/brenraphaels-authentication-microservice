@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterUsers, sortUsers, summarizeUsers } from "./user-directory";
+import { filterUsers, sortUsers, summarizeUsers, withCutOffStatus } from "./user-directory";
 
 const user = (username: string, overrides: Partial<Parameters<typeof filterUsers>[0][number]> = {}) => ({
   id: username,
@@ -23,13 +23,38 @@ const users = [
 
 describe("summarizeUsers", () => {
   it("counts every User, those who can log in, live Admins and Deleted Users", () => {
-    expect(summarizeUsers(users)).toEqual({ total: 3, active: 2, superAdmins: 1, deleted: 1 });
+    expect(summarizeUsers(users)).toEqual({ total: 3, active: 2, superAdmins: 1, deactivated: 0, deleted: 1 });
   });
 
   it("does not count a Deleted Admin as an Admin", () => {
     const deletedAdmin = user("2026-SA-004", { roleName: "Admin", status: "Deleted" });
 
     expect(summarizeUsers([deletedAdmin]).superAdmins).toBe(0);
+  });
+});
+
+describe("Deactivated Users", () => {
+  const now = new Date("2026-12-10T00:00:00Z");
+  const cutOff = (at: string) => ({ at, reason: "Suspended" as const });
+  const mixed = [
+    user("2026-AA-001"),
+    user("2026-BB-002", { cutOff: cutOff("2026-12-09T00:00:00Z") }),
+    user("2026-CC-003", { cutOff: cutOff("2026-12-31T00:00:00Z") }),
+    user("2026-DD-004", { status: "Deleted", cutOff: cutOff("2026-12-09T00:00:00Z") }),
+  ];
+
+  it("marks a User Deactivated once the cut-off has passed, not before, and leaves a Deleted User Deleted", () => {
+    expect(withCutOffStatus(mixed, now).map((entry) => entry.status)).toEqual(["Active", "Deactivated", "Active", "Deleted"]);
+    expect(withCutOffStatus(mixed, new Date("2027-01-01T00:00:00Z")).map((entry) => entry.status)).toEqual(["Active", "Deactivated", "Deactivated", "Deleted"]);
+  });
+
+  it("counts them apart from Active and Deleted, and lists them on their own tab", () => {
+    const marked = withCutOffStatus(mixed, now);
+    const all = { query: "", role: "" } as const;
+
+    expect(summarizeUsers(marked)).toEqual({ total: 4, active: 2, superAdmins: 0, deactivated: 1, deleted: 1 });
+    expect(filterUsers(marked, { ...all, tab: "deactivated" }).map((entry) => entry.username)).toEqual(["2026-BB-002"]);
+    expect(filterUsers(marked, { ...all, tab: "active" }).map((entry) => entry.username)).toEqual(["2026-AA-001", "2026-CC-003"]);
   });
 });
 

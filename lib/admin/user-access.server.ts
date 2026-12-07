@@ -34,6 +34,9 @@ export async function loadUserAccess(userId: string): Promise<UserAccessDetails 
       isDeleted: true,
       cutOffAt: true,
       cutOffReason: true,
+      cutOffRequestedBy: true,
+      cutOffSetAt: true,
+      cutOffRemark: true,
       accessGrants: { where: { revokedAt: null }, select: { moduleId: true } },
     },
   });
@@ -42,9 +45,9 @@ export async function loadUserAccess(userId: string): Promise<UserAccessDetails 
     return null;
   }
 
-  const { accessGrants, cutOffAt, cutOffReason, ...details } = user;
+  const { accessGrants, cutOffAt, cutOffReason, cutOffRequestedBy, cutOffSetAt, cutOffRemark, ...details } = user;
 
-  return { ...details, activeModuleIds: accessGrants.map((grant) => grant.moduleId), cutOff: toCutOffView(cutOffAt, cutOffReason) };
+  return { ...details, activeModuleIds: accessGrants.map((grant) => grant.moduleId), cutOff: toCutOffView({ cutOffAt, cutOffReason, cutOffRequestedBy, cutOffSetAt, cutOffRemark }) };
 }
 
 export const prismaAccessStore: AccessStore = {
