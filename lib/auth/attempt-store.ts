@@ -31,6 +31,11 @@ export function createPgAttemptStore(db: Database): AttemptStore & { deleteExpir
       return { count: row.count, windowStartedAt: new Date(row.windowStartedAt) };
     },
 
+    async decrement(key) {
+      await db.query(Prisma.sql`
+        UPDATE "AuthAttemptCounter" SET "count" = GREATEST("count" - 1, 0) WHERE "key" = ${key} RETURNING "key"`);
+    },
+
     async remove(key) {
       await db.query(Prisma.sql`DELETE FROM "AuthAttemptCounter" WHERE "key" = ${key} RETURNING "key"`);
     },

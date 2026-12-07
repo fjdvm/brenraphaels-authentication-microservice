@@ -20,6 +20,8 @@ export type Counter = { count: number; windowStartedAt: Date };
 export interface AttemptStore {
   read(keys: string[]): Promise<Map<string, Counter>>;
   increment(key: string, windowSeconds: number, now: Date): Promise<Counter>;
+  /** Gives one attempt back, never below zero; the window is unchanged. */
+  decrement(key: string): Promise<void>;
   remove(key: string): Promise<void>;
 }
 
@@ -63,32 +65,34 @@ const windowEnd = (counter: Counter, windowSeconds: number) =>
 
 export function createAttemptLimiter(store: AttemptStore, now: () => Date = () => new Date()) {
   return {
-    /** Reads counts without changing them; only blocking rules can refuse. */
-    async check(rules: LimitRule[]): Promise<LimitDecision> {
-      const blocking = rules.filter((candidate) => candidate.blocks);
-      const counters = await store.read(blocking.map(counterKey));
-      const at = now().getTime();
+    /**
+     * Counts the attempt against every rule first, then decides: a blocking rule refuses
+     * once its count passes `max`. Counting first means attempts made at the same moment,
+     * on any replica, can't all slip under the limit. A refusal is counted too, but the
+     * window never moves, so the block still ends when the window does.
+     */
+    async attempt(rules: LimitRule[]): Promise<{ decision: LimitDecision; counts: Map<Scope, number> }> {
+      const at = now();
+      const counters = await Promise.all(
+        rules.map(async (candidate) => [candidate, await store.increment(counterKey(candidate), candidate.windowSeconds, at)] as const),
+      );
       let refused: { rule: LimitRule; retryAfterSeconds: number } | null = null;
 
-      for (const candidate of blocking) {
-        const counter = counters.get(counterKey(candidate));
-        if (!counter || counter.count < candidate.max) continue;
-        const end = windowEnd(counter, candidate.windowSeconds);
-        if (at >= end) continue;
-        const retryAfterSeconds = Math.ceil((end - at) / 1000);
+      for (const [candidate, counter] of counters) {
+        if (!candidate.blocks || counter.count <= candidate.max) continue;
+        const retryAfterSeconds = Math.max(1, Math.ceil((windowEnd(counter, candidate.windowSeconds) - at.getTime()) / 1000));
         if (!refused || retryAfterSeconds > refused.retryAfterSeconds) refused = { rule: candidate, retryAfterSeconds };
       }
 
-      return refused ? { allowed: false, ...refused } : { allowed: true };
+      return {
+        decision: refused ? { allowed: false, ...refused } : { allowed: true },
+        counts: new Map(counters.map(([candidate, counter]) => [candidate.scope, counter.count])),
+      };
     },
 
-    /** Counts one attempt against every rule and returns each rule's new count. */
-    async record(rules: LimitRule[]): Promise<Map<Scope, number>> {
-      const at = now();
-      const counts = await Promise.all(
-        rules.map(async (candidate) => [candidate.scope, (await store.increment(counterKey(candidate), candidate.windowSeconds, at)).count] as const),
-      );
-      return new Map(counts);
+    /** Gives an attempt back, for one that turned out not to be a failure (a successful sign-in). */
+    async release(rules: LimitRule[]): Promise<void> {
+      await Promise.all(rules.map((candidate) => store.decrement(counterKey(candidate))));
     },
 
     async clear(candidate: LimitRule): Promise<void> {
@@ -118,6 +122,10 @@ export function createMemoryAttemptStore(): AttemptStore {
         : { count: 1, windowStartedAt: now };
       counters.set(key, next);
       return next;
+    },
+    async decrement(key) {
+      const existing = counters.get(key);
+      if (existing) counters.set(key, { ...existing, count: Math.max(0, existing.count - 1) });
     },
     async remove(key) {
       counters.delete(key);

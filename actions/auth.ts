@@ -67,16 +67,16 @@ export async function loginAction(
     return INVALID_CREDENTIALS;
   }
 
-  // Attempt limit (ticket #372): checked before any lookup, so a refused attempt never tries the password.
+  // Attempt limit (ticket #372): counted and decided before any lookup, so a refused
+  // attempt never tries the password. A successful sign-in gives its attempt back.
   const rules = attemptRules.login({ address: await clientAddress(), username: parsed.data.username });
-  const decision = await attemptLimiter.check([rules.address, rules.pair]);
+  const { decision, counts } = await attemptLimiter.attempt([rules.address, rules.pair, rules.username]);
   if (!decision.allowed) {
     await recordAuditEvent({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
     return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
   }
 
   const refuse = async (userId?: string): Promise<FormState> => {
-    const counts = await attemptLimiter.record([rules.address, rules.pair, rules.username]);
     if (counts.get("login-username") === rules.username.max) {
       await recordAuditEvent({
         action: "auth.login",
@@ -122,6 +122,7 @@ export async function loginAction(
   }
 
   await attemptLimiter.clear(rules.pair);
+  await attemptLimiter.release([rules.address, rules.username]);
 
   await recordAuditEvent({
     action: "auth.login",
@@ -247,13 +248,15 @@ export async function forgotPasswordAction(
 
   // Attempt limit (ticket #372). The per-Email limit is silent: the usual reply, no email.
   const rules = attemptRules.forgot({ address: await clientAddress(), email });
-  const byAddress = await attemptLimiter.check([rules.address]);
-  const byEmail = byAddress.allowed ? await attemptLimiter.check([rules.email]) : byAddress;
-  if (!byEmail.allowed) {
+  const byAddress = await attemptLimiter.attempt([rules.address]);
+  if (!byAddress.decision.allowed) {
     await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
-    return byAddress.allowed ? reply : { error: tooManyAttemptsMessage(byAddress.retryAfterSeconds) };
+    return { error: tooManyAttemptsMessage(byAddress.decision.retryAfterSeconds) };
   }
-  await attemptLimiter.record([rules.address, rules.email]);
+  if (!(await attemptLimiter.attempt([rules.email])).decision.allowed) {
+    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+    return reply;
+  }
 
   const user = await prisma.user.findUnique({
     where: { email },
@@ -311,14 +314,13 @@ export async function resetPasswordAction(
     return { error: firstError(parsed.error) };
   }
 
-  // Attempt limit (ticket #372): checked before the token is looked up or tried.
+  // Attempt limit (ticket #372): counted and decided before the token is looked up or tried.
   const { address: perAddress } = attemptRules.reset({ address: await clientAddress() });
-  const decision = await attemptLimiter.check([perAddress]);
+  const { decision } = await attemptLimiter.attempt([perAddress]);
   if (!decision.allowed) {
     await recordAuditEvent({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
     return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
   }
-  await attemptLimiter.record([perAddress]);
 
   const tokenUser = await getResetTokenUser(parsed.data.token);
   if (!tokenUser || tokenUser.isDeleted) {

@@ -9,14 +9,17 @@ const handlers = auth.handler();
  * skip it. The server SDK calls Neon's own URL, never this route, so nothing in the
  * Portal uses these paths.
  */
-const BLOCKED_AUTH_PATHS = ["sign-in/email", "request-password-reset", "forget-password", "reset-password"];
+function isBlocked(path: string): boolean {
+  // Every sign-in method and every reset variant (email, username, OTP, magic link), not only the ones in use today.
+  return path.startsWith("sign-in/") || path.startsWith("forget-password") || /reset-password|password-reset/.test(path);
+}
 
 export const GET = handlers.GET;
 
 export async function POST(request: Request, context: RouteContext<"/api/auth/[...path]">) {
   const { path } = await context.params;
   const requested = path.join("/").toLowerCase().replace(/\/+$/, "");
-  if (BLOCKED_AUTH_PATHS.includes(requested)) {
+  if (isBlocked(requested)) {
     return new Response(null, { status: 404 });
   }
 

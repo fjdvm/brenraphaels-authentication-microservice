@@ -25,8 +25,8 @@ const mocks = vi.hoisted(() => ({
 // The attempt limit runs on an in-memory store with a test clock (ticket #372).
 vi.mock("@/lib/auth/attempt-limit.server", () => ({
   attemptLimiter: {
-    check: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["check"]>) => mocks.limiter!.check(...args),
-    record: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["record"]>) => mocks.limiter!.record(...args),
+    attempt: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["attempt"]>) => mocks.limiter!.attempt(...args),
+    release: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["release"]>) => mocks.limiter!.release(...args),
     clear: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["clear"]>) => mocks.limiter!.clear(...args),
   },
 }));
@@ -305,6 +305,24 @@ describe("loginAction attempt limit", () => {
     }
     const warnings = mocks.record.mock.calls.filter(([event]) => event.detail === "Many failed sign-ins for this Username");
     expect(warnings).toEqual([[{ action: "auth.login", outcome: "FAILURE", targetUserId: "alice-id", detail: "Many failed sign-ins for this Username" }]]);
+  });
+
+  it("lets at most five of many simultaneous guesses reach Neon Auth", async () => {
+    mocks.signInEmail.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { error: { message: "invalid" } };
+    });
+    await Promise.all(Array.from({ length: 20 }, () => wrong()));
+    expect(mocks.signInEmail).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not use up the address limit with successful sign-ins", async () => {
+    mocks.signInEmail.mockResolvedValue({ error: null });
+    for (let i = 0; i < 25; i += 1) {
+      await expect(loginAction({ error: null }, validForm(`2026-user-${String(i).padStart(3, "0")}`, "right-pw"))).rejects.toThrow("redirect:/");
+    }
+    mocks.signInEmail.mockResolvedValue({ error: { message: "invalid" } });
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
   });
 
   it("limits requests with no client address in one shared bucket", async () => {

@@ -21,51 +21,62 @@ beforeEach(() => {
 const login = () => attemptRules.login({ address: "203.0.113.9", username: "alice" });
 
 describe("attempt limiter", () => {
-  it("refuses the pair only once five failures are counted", async () => {
+  it("allows five attempts on the pair and refuses the sixth", async () => {
     const { pair } = login();
-    for (let i = 0; i < 4; i += 1) await limiter.record([pair]);
-    expect(await limiter.check([pair])).toEqual({ allowed: true });
+    for (let i = 0; i < 5; i += 1) expect((await limiter.attempt([pair])).decision).toEqual({ allowed: true });
+    expect((await limiter.attempt([pair])).decision).toEqual({ allowed: false, rule: pair, retryAfterSeconds: 900 });
+  });
 
-    await limiter.record([pair]);
-    expect(await limiter.check([pair])).toEqual({ allowed: false, rule: pair, retryAfterSeconds: 900 });
+  it("counts before deciding, so attempts made at once cannot all pass", async () => {
+    const { pair } = login();
+    const results = await Promise.all(Array.from({ length: 20 }, () => limiter.attempt([pair])));
+    expect(results.filter(({ decision }) => decision.allowed)).toHaveLength(5);
+  });
+
+  it("gives an attempt back on release", async () => {
+    const { address } = login();
+    for (let i = 0; i < 20; i += 1) await limiter.attempt([address]);
+    await limiter.release([address]);
+    expect((await limiter.attempt([address])).decision).toEqual({ allowed: true });
   });
 
   it("measures the wait from the start of the window", async () => {
     const { pair } = login();
-    for (let i = 0; i < 5; i += 1) await limiter.record([pair]);
+    for (let i = 0; i < 5; i += 1) await limiter.attempt([pair]);
     advance(600);
-    expect(await limiter.check([pair])).toMatchObject({ allowed: false, retryAfterSeconds: 300 });
+    expect((await limiter.attempt([pair])).decision).toMatchObject({ allowed: false, retryAfterSeconds: 300 });
   });
 
   it("starts a new window exactly when the old one ends", async () => {
     const { pair } = login();
-    for (let i = 0; i < 5; i += 1) await limiter.record([pair]);
+    for (let i = 0; i < 6; i += 1) await limiter.attempt([pair]);
     advance(900);
-    expect(await limiter.check([pair])).toEqual({ allowed: true });
-    expect((await limiter.record([pair])).get("login-pair")).toBe(1);
+    const next = await limiter.attempt([pair]);
+    expect(next.decision).toEqual({ allowed: true });
+    expect(next.counts.get("login-pair")).toBe(1);
   });
 
   it("never refuses on the per-Username rule", async () => {
     const { username } = login();
-    for (let i = 0; i < 60; i += 1) await limiter.record([username]);
-    expect(await limiter.check([username])).toEqual({ allowed: true });
+    for (let i = 0; i < 60; i += 1) await limiter.attempt([username]);
+    expect((await limiter.attempt([username])).decision).toEqual({ allowed: true });
   });
 
   it("clears the pair and leaves the address count", async () => {
     const { address, pair } = login();
-    for (let i = 0; i < 5; i += 1) await limiter.record([address, pair]);
+    for (let i = 0; i < 5; i += 1) await limiter.attempt([address, pair]);
     await limiter.clear(pair);
 
-    const counts = await limiter.record([address, pair]);
+    const { counts } = await limiter.attempt([address, pair]);
     expect(counts.get("login-pair")).toBe(1);
     expect(counts.get("login-address")).toBe(6);
   });
 
   it("reports the longest wait when several rules refuse", async () => {
     const { address, email } = attemptRules.forgot({ address: "203.0.113.9", email: "a@example.test" });
-    for (let i = 0; i < 5; i += 1) await limiter.record([address, email]);
+    for (let i = 0; i < 5; i += 1) await limiter.attempt([address, email]);
     advance(60);
-    expect(await limiter.check([email, address])).toMatchObject({ allowed: false, retryAfterSeconds: 3540 });
+    expect((await limiter.attempt([email, address])).decision).toMatchObject({ allowed: false, retryAfterSeconds: 3540 });
   });
 });
 

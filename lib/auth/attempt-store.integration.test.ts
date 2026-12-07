@@ -42,6 +42,17 @@ it("reads and removes counters", async () => {
   expect((await store.read([])).size).toBe(0);
 });
 
+it("gives one attempt back without going below zero", async () => {
+  await store.increment("k", 900, t0);
+  await store.increment("k", 900, t0);
+  await store.decrement("k");
+  expect((await store.read(["k"])).get("k")?.count).toBe(1);
+  await store.decrement("k");
+  await store.decrement("k");
+  await store.decrement("missing");
+  expect((await store.read(["k"])).get("k")?.count).toBe(0);
+});
+
 it("deletes only counters past the longest window", async () => {
   await store.increment("old", 900, t0);
   await store.increment("new", 900, at(1));

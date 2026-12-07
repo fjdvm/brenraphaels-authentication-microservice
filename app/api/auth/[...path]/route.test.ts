@@ -18,7 +18,11 @@ const post = (path: string[]) =>
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("auth proxy (ticket #372)", () => {
-  it.each([["sign-in", "email"], ["request-password-reset"], ["forget-password"], ["reset-password"]])(
+  it.each([
+    ["sign-in", "email"], ["request-password-reset"], ["forget-password"], ["reset-password"],
+    ["sign-in", "username"], ["sign-in", "email-otp"], ["sign-in", "magic-link"],
+    ["email-otp", "reset-password"], ["forget-password", "email-otp"], ["email-otp", "request-password-reset"],
+  ])(
     "refuses a direct POST to %s, which would skip the attempt limit",
     async (...path) => {
       const response = await post(path);
