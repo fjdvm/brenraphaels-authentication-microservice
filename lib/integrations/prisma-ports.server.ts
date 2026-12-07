@@ -135,12 +135,14 @@ export const prismaHandoffPorts: HandoffPorts & ValidationPorts & SystemsPorts =
         lastName: true,
         username: true,
         email: true,
+        tourEligible: true,
         role: { select: { name: true } },
       },
     });
 
     return user
       ? {
+          tourEligible: user.tourEligible,
           name: `${user.firstName} ${user.lastName}`,
           username: user.username,
           email: user.email,

@@ -94,6 +94,7 @@ export async function insertProvisionedUser(transaction: Prisma.TransactionClien
       roleId: input.roleId,
       neonAuthUserId: input.neonAuthUserId,
       mustChangePassword: true,
+      tourEligible: true,
     },
     select: { id: true },
   });

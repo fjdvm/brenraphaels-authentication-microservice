@@ -97,11 +97,14 @@ Content-Type: application/json
   "user_id": "…",
   "system": "CRMS",
   "module": "Customer Profiles",
-  "staff": { "id": "…", "name": "Ada Okafor", "username": "ada.okafor", "email": "ada@example.com", "role": "Customer Support" }
+  "staff": { "id": "…", "name": "Ada Okafor", "username": "ada.okafor", "email": "ada@example.com", "role": "Customer Support" },
+  "tour_eligible": false
 }
 ```
 
 `staff.id` is the User's Portal user id, identical to the existing top-level `user_id`. Systems can use it to attribute audit events to the signed-in User. This is an additive field; callers that only read the existing profile fields keep working.
+
+`tour_eligible` is `true` only for a User created after the welcome tour shipped (from an Account request or by hand) and is never changed afterwards: restoring, reactivating, disabling or editing a User leaves it as it was. Every earlier User is `false`; nothing is backfilled. It is optional for the reader: a System that ignores unknown fields is unaffected, and one that finds it missing should treat it as `false`. It carries no personal data and never decides access.
 
 `staff` also contains the User's current display details, so a System can show who is signed in. The Role is for display only; it never decides access.
 
