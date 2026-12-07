@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { AccountRequestPorts, AccountRequestActionPorts, RequestReceipt } from "./endpoints";
+import type { StartDatePorts } from "./start-date";
 
 type Database = { query<T>(sql: Prisma.Sql): Promise<T[]> };
 
 /** Parameterized SQL is shared by the real Portal database and in-memory Postgres tests. */
-export function createAccountRequestStore(db: Database): Omit<AccountRequestActionPorts, "notify"> {
+export function createAccountRequestStore(db: Database): Omit<AccountRequestActionPorts & StartDatePorts, "notify"> {
   const findRequest: AccountRequestPorts["findRequest"] = async (systemId, reference) => {
     const rows = await db.query<RequestReceipt>(Prisma.sql`
       SELECT reference, status FROM "AccountRequest" WHERE "sourceSystemId" = ${systemId} AND reference = ${reference}`);
@@ -28,6 +29,25 @@ export function createAccountRequestStore(db: Database): Omit<AccountRequestActi
         WHERE "sourceSystemId" = ${systemId} AND reference = ${reference} AND status IN ('new', 'seen')
         RETURNING reference, status`);
       return rows[0] ?? await findActionRequest(systemId, reference);
+    },
+    async changeStartDate(systemId, reference, startDate) {
+      // One statement: lock the row, change the date only while the request is open and the date differs,
+      // and report what it was. `neededFrom` is never written.
+      const rows = await db.query<{ status: string; old: string; changed: boolean }>(Prisma.sql`
+        WITH cur AS (
+          SELECT id, "startDate", CASE WHEN status = 'created' AND "loginSentAt" IS NOT NULL THEN 'login_sent' ELSE status::text END AS status,
+            status IN ('new', 'seen') AS open
+          FROM "AccountRequest" WHERE "sourceSystemId" = ${systemId} AND reference = ${reference} FOR UPDATE
+        ),
+        upd AS (
+          UPDATE "AccountRequest" a SET "startDate" = ${startDate}::date, "updatedAt" = CURRENT_TIMESTAMP
+          FROM cur WHERE a.id = cur.id AND cur.open AND cur."startDate" <> ${startDate}::date RETURNING a.id
+        )
+        SELECT cur.status, to_char(cur."startDate", 'YYYY-MM-DD') AS old, cur.open AS open, EXISTS (SELECT 1 FROM upd) AS changed FROM cur`);
+      const row = rows[0] as { status: string; old: string; open: boolean; changed: boolean } | undefined;
+      if (!row) return null;
+      if (!row.open) return { kind: "closed", status: row.status };
+      return row.changed ? { kind: "changed", status: row.status, from: row.old, to: startDate } : { kind: "same", status: row.status };
     },
     async findSystemByName(name) {
       const rows = await db.query<{ id: string; backendSecretHash: string | null }>(Prisma.sql`
