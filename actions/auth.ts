@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 
 import { isRefused } from "@/lib/access-cutoff/rule";
 import { recordAuditEvent } from "@/lib/audit/audit-logs.server";
+import { attemptRules, tooManyAttemptsMessage } from "@/lib/auth/attempt-limit";
+import { attemptLimiter } from "@/lib/auth/attempt-limit.server";
+import { clientAddress } from "@/lib/auth/client-address.server";
 import { createNeonAuthCredentialIssuer } from "@/lib/auth/identity-provisioner";
 import { resetLinkParams, verifyResetLinkEmail } from "@/lib/auth/reset-link";
 import { auth } from "@/lib/auth/server";
@@ -64,6 +67,27 @@ export async function loginAction(
     return INVALID_CREDENTIALS;
   }
 
+  // Attempt limit (ticket #372): checked before any lookup, so a refused attempt never tries the password.
+  const rules = attemptRules.login({ address: await clientAddress(), username: parsed.data.username });
+  const decision = await attemptLimiter.check([rules.address, rules.pair]);
+  if (!decision.allowed) {
+    await recordAuditEvent({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
+    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
+  }
+
+  const refuse = async (userId?: string): Promise<FormState> => {
+    const counts = await attemptLimiter.record([rules.address, rules.pair, rules.username]);
+    if (counts.get("login-username") === rules.username.max) {
+      await recordAuditEvent({
+        action: "auth.login",
+        outcome: "FAILURE",
+        targetUserId: userId,
+        detail: "Many failed sign-ins for this Username",
+      });
+    }
+    return INVALID_CREDENTIALS;
+  };
+
   // Users sign in with their Username; Neon Auth signs in with the linked Email.
   const user = await prisma.user.findUnique({
     where: { username: parsed.data.username.toUpperCase() },
@@ -78,7 +102,7 @@ export async function loginAction(
       targetUserId: user?.id,
       detail: user ? "Deleted or Disabled User" : "Unknown Username",
     });
-    return INVALID_CREDENTIALS;
+    return refuse(user?.id);
   }
 
   const { error } = await auth.signIn.email({
@@ -94,8 +118,10 @@ export async function loginAction(
       targetUserId: user.id,
       detail: "Incorrect password",
     });
-    return INVALID_CREDENTIALS;
+    return refuse(user.id);
   }
+
+  await attemptLimiter.clear(rules.pair);
 
   await recordAuditEvent({
     action: "auth.login",

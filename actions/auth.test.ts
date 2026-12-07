@@ -17,7 +17,20 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((destination: string) => {
     throw new Error(`redirect:${destination}`);
   }),
+  address: vi.fn<() => Promise<string | null>>(),
+  clock: new Date("2026-12-08T10:00:00Z"),
+  limiter: null as null | import("@/lib/auth/attempt-limit").AttemptLimiter,
 }));
+
+// The attempt limit runs on an in-memory store with a test clock (ticket #372).
+vi.mock("@/lib/auth/attempt-limit.server", () => ({
+  attemptLimiter: {
+    check: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["check"]>) => mocks.limiter!.check(...args),
+    record: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["record"]>) => mocks.limiter!.record(...args),
+    clear: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["clear"]>) => mocks.limiter!.clear(...args),
+  },
+}));
+vi.mock("@/lib/auth/client-address.server", () => ({ clientAddress: () => mocks.address() }));
 
 vi.mock("server-only", () => ({}));
 
@@ -68,6 +81,14 @@ import {
   resetPasswordAction,
 } from "./auth";
 import { getPortalUser, requirePasswordChangeUser } from "@/lib/auth/session";
+import { createAttemptLimiter, createMemoryAttemptStore } from "@/lib/auth/attempt-limit";
+
+beforeEach(() => {
+  mocks.clock = new Date("2026-12-08T10:00:00Z");
+  mocks.limiter = createAttemptLimiter(createMemoryAttemptStore(), () => mocks.clock);
+  mocks.address.mockResolvedValue("203.0.113.9");
+});
+const advance = (seconds: number) => { mocks.clock = new Date(mocks.clock.getTime() + seconds * 1000); };
 import { resetLinkParams } from "@/lib/auth/reset-link";
 import {
   RETURN_INTENT_TTL_MS,
@@ -210,6 +231,91 @@ describe("loginAction", () => {
     expect(mocks.record).toHaveBeenLastCalledWith(
       expect.objectContaining({ action: "auth.logout", outcome: "FAILURE" }),
     );
+  });
+});
+
+describe("loginAction attempt limit", () => {
+  const user = { id: "alice-id", email: "alice@example.com", isDeleted: false, mustChangePassword: false };
+  const wrong = () => loginAction({ error: null }, validForm("2026-alice-001", "wr0ng-pw"));
+  const limited = { error: "Too many attempts. Try again in 15 minutes." };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findUnique.mockResolvedValue(user);
+    mocks.signInEmail.mockResolvedValue({ error: { message: "invalid" } });
+  });
+
+  it("refuses the sixth failure from one address for one Username without trying the password", async () => {
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    mocks.signInEmail.mockClear();
+    mocks.findUnique.mockClear();
+
+    expect(await wrong()).toEqual(limited);
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
+    expect(JSON.stringify(mocks.record.mock.calls.at(-1))).not.toContain("wr0ng-pw");
+  });
+
+  it("still tries the same Username from another address", async () => {
+    for (let i = 0; i < 5; i += 1) await wrong();
+    mocks.address.mockResolvedValue("198.51.100.7");
+    mocks.signInEmail.mockClear();
+
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(mocks.signInEmail).toHaveBeenCalledOnce();
+  });
+
+  it("limits an unknown Username the same way, so nothing can be probed", async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("does not count a refused attempt, and the right password works once the window ends", async () => {
+    for (let i = 0; i < 5; i += 1) await wrong();
+    advance(899);
+    expect(await wrong()).toEqual({ error: "Too many attempts. Try again in 1 minute." });
+    advance(1);
+
+    mocks.signInEmail.mockResolvedValue({ error: null });
+    await expect(loginAction({ error: null }, validForm("2026-alice-001", "right-pw"))).rejects.toThrow("redirect:/");
+  });
+
+  it("clears the pair after a successful sign-in", async () => {
+    for (let i = 0; i < 4; i += 1) await wrong();
+    mocks.signInEmail.mockResolvedValueOnce({ error: null });
+    await expect(loginAction({ error: null }, validForm("2026-alice-001", "right-pw"))).rejects.toThrow("redirect:/");
+
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("refuses the 21st failure from one address across Usernames", async () => {
+    for (let i = 0; i < 20; i += 1) {
+      await loginAction({ error: null }, validForm(`2026-user-${String(i).padStart(3, "0")}`, "wr0ng-pw"));
+    }
+    expect(await loginAction({ error: null }, validForm("2026-user-999", "wr0ng-pw"))).toEqual(limited);
+  });
+
+  it("records spread-out guessing on one Username once, without refusing it", async () => {
+    for (let i = 0; i < 51; i += 1) {
+      mocks.address.mockResolvedValue(`198.51.100.${i}`);
+      expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    }
+    const warnings = mocks.record.mock.calls.filter(([event]) => event.detail === "Many failed sign-ins for this Username");
+    expect(warnings).toEqual([[{ action: "auth.login", outcome: "FAILURE", targetUserId: "alice-id", detail: "Many failed sign-ins for this Username" }]]);
+  });
+
+  it("limits requests with no client address in one shared bucket", async () => {
+    mocks.address.mockResolvedValue(null);
+    for (let i = 0; i < 5; i += 1) await wrong();
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("does not count a form that fails validation", async () => {
+    for (let i = 0; i < 10; i += 1) await loginAction({ error: null }, validForm("", ""));
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
   });
 });
 
