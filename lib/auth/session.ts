@@ -2,9 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { forbidden, redirect } from "next/navigation";
 
+import { isRefused } from "@/lib/access-cutoff/rule";
 import { prisma } from "@/lib/db/prisma";
 
-import { canView, canWrite } from "./role-authority";
+import { canOpenLogRetention, canView, canWrite } from "./role-authority";
 
 import { auth } from "./server";
 
@@ -39,7 +40,7 @@ export const getPortalUser = cache(async (): Promise<PortalUser | null> => {
     include: { role: { select: { isAdministrator: true, name: true } } },
   });
 
-  if (!user || user.isDeleted) {
+  if (!user || isRefused(user, new Date())) {
     return null;
   }
 
@@ -111,6 +112,17 @@ export async function requireAdministrator(): Promise<PortalUser> {
   return user;
 }
 
+/** Audit log retention: Admin, CEO and VP may open it and download; only Admin may delete there (requireFullAccess). */
+export async function requireLogRetentionViewer(): Promise<PortalUser> {
+  const user = await requirePortalUser();
+
+  if (!canOpenLogRetention(user.roleName)) {
+    redirect("/");
+  }
+
+  return user;
+}
+
 /**
  * Guard for every write on an admin screen (ADR-0006): Admin only. A CEO may read, so a
  * CEO who reaches a write is refused with 403, whatever the page rendered.
@@ -146,10 +158,10 @@ export async function getFreshCentralSession(): Promise<FreshCentralSession> {
 
   const user = await prisma.user.findUnique({
     where: { neonAuthUserId: session.user.id },
-    select: { id: true, isDeleted: true, mustChangePassword: true },
+    select: { id: true, isDeleted: true, cutOffAt: true, mustChangePassword: true },
   });
 
-  if (!user || user.isDeleted) {
+  if (!user || isRefused(user, new Date())) {
     return { status: "ineligible" };
   }
 

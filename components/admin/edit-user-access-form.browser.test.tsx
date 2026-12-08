@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { CutOffView } from "@/lib/access-cutoff/display";
 import type { EditUserAccessFormState } from "@/lib/admin/user-access-form-state";
 
 const push = vi.fn();
@@ -24,6 +25,8 @@ const systems = [
   { id: "s-crms", name: "CRMS", modules: [{ id: "c-dash", name: "Dashboard" }] },
 ];
 
+const reactivate = vi.fn(async () => ({ error: null }));
+
 const user = {
   id: "u-1",
   roleId: "r-cashier",
@@ -32,6 +35,7 @@ const user = {
   lastName: "Dela Cruz",
   username: "2026-JD-001",
   isDeleted: false,
+  cutOff: null as CutOffView | null,
 };
 
 function renderForm(
@@ -40,7 +44,7 @@ function renderForm(
 ) {
   const action = vi.fn<(previous: EditUserAccessFormState, data: FormData) => Promise<EditUserAccessFormState>>();
   action.mockResolvedValue(result);
-  render(<EditUserAccessForm action={action} roles={roles} systems={systems} user={{ ...user, ...overrides }} />);
+  render(<EditUserAccessForm action={action} reactivate={reactivate} roles={roles} systems={systems} user={{ ...user, ...overrides }} />);
   return action;
 }
 
@@ -109,7 +113,7 @@ describe("Edit user access form", () => {
     const action = vi.fn<(previous: EditUserAccessFormState, data: FormData) => Promise<EditUserAccessFormState>>(
       () => new Promise((resolve) => (finish = resolve)),
     );
-    render(<EditUserAccessForm action={action} roles={roles} systems={systems} user={user} />);
+    render(<EditUserAccessForm action={action} reactivate={reactivate} roles={roles} systems={systems} user={user} />);
 
     await person.click(screen.getByRole("button", { name: /save access/i }));
     await person.keyboard("{Escape}");
@@ -125,7 +129,7 @@ describe("Edit user access form", () => {
     const action = vi.fn<(previous: EditUserAccessFormState, data: FormData) => Promise<EditUserAccessFormState>>();
     let finish: (state: EditUserAccessFormState) => void = () => {};
     action.mockResolvedValueOnce(saved).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    render(<EditUserAccessForm action={action} roles={roles} systems={systems} user={user} />);
+    render(<EditUserAccessForm action={action} reactivate={reactivate} roles={roles} systems={systems} user={user} />);
 
     await person.click(screen.getByRole("button", { name: /save access/i }));
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
@@ -146,7 +150,7 @@ describe("Edit user access form", () => {
     const action = vi.fn<(previous: EditUserAccessFormState, data: FormData) => Promise<EditUserAccessFormState>>();
     let finish: (state: EditUserAccessFormState) => void = () => {};
     action.mockResolvedValueOnce(failed).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    render(<EditUserAccessForm action={action} roles={roles} systems={systems} user={user} />);
+    render(<EditUserAccessForm action={action} reactivate={reactivate} roles={roles} systems={systems} user={user} />);
 
     await person.click(screen.getByRole("button", { name: /save access/i }));
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("The changes were not saved."));
@@ -217,5 +221,23 @@ describe("Edit user access form", () => {
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("The changes were not saved. Reload the page and try again."));
     expect(box("CREOMS", "Overview").checked).toBe(true);
+  });
+
+  it("shows the Deactivated state and a Reactivate control on the detail", async () => {
+    renderForm(undefined, { cutOff: { at: new Date(Date.now() - 1000).toISOString(), reason: "Terminated" } });
+
+    expect(screen.getByText("Deactivated")).toBeTruthy();
+    expect(screen.getByText("Terminated")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Reactivate 2026-JD-001" }));
+    await userEvent.setup().click(within(screen.getByRole("dialog", { name: /Reactivate Juan/ })).getByRole("button", { name: "Reactivate access" }));
+
+    expect(reactivate).toHaveBeenCalledWith("u-1");
+  });
+
+  it("shows the Access ends line for a scheduled cut-off on the detail", () => {
+    renderForm(undefined, { cutOff: { at: "2099-12-31T15:59:00.000Z", reason: "Resigned" } });
+
+    expect(screen.getByText("Access ends 31 Dec 2099, 11:59 PM")).toBeTruthy();
+    expect(screen.queryByText("Deactivated")).toBeNull();
   });
 });

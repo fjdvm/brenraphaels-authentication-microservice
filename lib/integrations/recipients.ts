@@ -4,7 +4,7 @@ import { hashToken, safeEqual } from "./tokens";
 
 type Ports = {
   findSystemByName(name: string): Promise<{ id: string; backendSecretHash: string | null } | null>;
-  listEligibleStaff(systemId: string): Promise<{ id: string; username: string; name: string; role?: string; modules: string[] }[]>;
+  listEligibleStaff(systemId: string): Promise<{ id: string; username: string; email?: string; name: string; role?: string; modules: string[] }[]>;
   /** Display names for the given Portal user ids, whichever System they hold grants in. Deleted users are left out. */
   listNamesByIds(ids: string[]): Promise<{ id: string; name: string }[]>;
 };
@@ -20,7 +20,12 @@ async function readIds(request: Request): Promise<string[] | null | undefined> {
   return [...new Set(ids)];
 }
 
-/** Backend-only directory. A System may enumerate grants only in its own System. Each Staff member carries a display `name`; HRMS needs it for its Interviewer picker (fjdvm/hrms#268). A body `{ ids }` instead returns `{ id, name }` for just those users, for naming POS accounts. */
+/**
+ * Backend-only directory. A System may enumerate grants only in its own System. Each Staff member carries a display `name`;
+ * HRMS needs it for its Interviewer picker (fjdvm/hrms#268). The work `email` lets CREOMS email Managers about a Customer's
+ * cancel request waiting for them (owner's decision, 2026-12-06). A body `{ ids }` instead returns `{ id, name }` for just
+ * those users, for naming POS accounts.
+ */
 export async function handleRecipients(request: Request, ports: Ports): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
   try {

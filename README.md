@@ -35,6 +35,10 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
+## Compliance
+
+Which Data Privacy Act and Cybersecurity obligations each control answers, with evidence and open gaps: [`docs/compliance/`](docs/compliance/README.md). Not legal advice.
+
 ## Connecting a System (step by step)
 
 How a business System (CRMS/CREOMS, HRMS, POS, IMS) plugs into the portal, from nothing to a **deployed** System that signs in through the portal. CRMS (CREOMS) is the model: deployed at `https://epic-crms.vercel.app`, callback `https://epic-crms.vercel.app/api/portal/callback`. Do the steps in order.

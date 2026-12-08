@@ -534,21 +534,15 @@ describe("SystemLogsView as My Logs", () => {
     expect(screen.queryByRole("button", { name: /export/i })).toBeNull();
   });
 
-  it("filters the loaded page by System and Outcome in the browser, with no Action filter", async () => {
+  it("filters by date range and Sort only: no Search, System, Action or Outcome", async () => {
     const { load, user } = setupMine();
 
-    expect(screen.queryByLabelText("Action")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Outcome"), "FAILURE");
-    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1);
-    expect(screen.getByText("Failed sign-in")).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    for (const name of ["System", "Action", "Outcome", "Module"]) expect(screen.queryByLabelText(name)).toBeNull();
+    expect(screen.getByRole("button", { name: /Date range/ })).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Outcome"), "");
-    await user.selectOptions(screen.getByLabelText("System"), "Portal");
-    expect(screen.getAllByRole("row").slice(1)).toHaveLength(1);
-    expect(screen.getByText("Signed in")).toBeTruthy();
-
-    await user.selectOptions(screen.getByLabelText("Outcome"), "FAILURE");
-    expect(screen.getByText("No events on this page match")).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Sort"), "oldest");
+    expect(screen.getAllByRole("row").slice(1)).toHaveLength(entries.length);
     expect(load).not.toHaveBeenCalled();
   });
 
@@ -559,14 +553,15 @@ describe("SystemLogsView as My Logs", () => {
     expect(sorts).toEqual(["Newest first", "Oldest first", "Action A–Z"]);
   });
 
-  it("searches and pages the same way", async () => {
-    const { load, user } = setupMine(ok(entries, "c1"));
+  it("asks for the chosen date range", async () => {
+    const { load } = setupMine(ok(entries, "c1"));
 
-    await user.type(screen.getByRole("searchbox", { name: "Search" }), "signed{Enter}");
+    openDates();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
+
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-    expect(load).toHaveBeenLastCalledWith({
-      q: "signed",
-      from: "2026-10-15T00:00:00.000+08:00",
+    expect(load).toHaveBeenCalledWith({
+      from: "2026-10-01T00:00:00.000+08:00",
       to: "2026-10-21T23:59:59.999+08:00",
     });
   });
@@ -575,7 +570,8 @@ describe("SystemLogsView as My Logs", () => {
     const load = vi.fn().mockResolvedValueOnce({ status: "error" }).mockResolvedValue(ok(entries));
     const { user } = setupMine(ok(entries), load);
 
-    await user.type(screen.getByRole("searchbox", { name: "Search" }), "signed{Enter}");
+    openDates();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
 
     expect(await screen.findByText("Couldn't load your activity")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();

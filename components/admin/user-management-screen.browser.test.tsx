@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/actions/access-cutoff", () => ({ deactivateUserAction: vi.fn(), reactivateUserAction: vi.fn() }));
 vi.mock("@/actions/users", () => ({
   deleteUserAction: vi.fn(),
   resendCredentialsAction: vi.fn(),

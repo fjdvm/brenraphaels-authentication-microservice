@@ -68,4 +68,31 @@ describe("render-container-app.py", () => {
       expect(existsSync(output)).toBe(false);
     },
   );
+
+  it("deploys without the optional retention secrets, and passes them on when set", () => {
+    const secrets = secretsFromExample();
+    delete secrets.API_GATEWAY_AUDIT_RETENTION_KEY;
+    delete secrets.RETENTION_RECIPIENTS_SECRET;
+
+    const without = render({ DEPLOY_SECRETS: JSON.stringify(secrets) });
+    expect(without.status).toBe(0);
+    const names = (manifest: { properties: { template: { containers: { env: { name: string }[] }[] } } }) =>
+      manifest.properties.template.containers[0].env.map((entry) => entry.name);
+    expect(names(JSON.parse(readFileSync(output, "utf8")))).not.toContain("RETENTION_RECIPIENTS_SECRET");
+
+    rmSync(output);
+    expect(render().status).toBe(0);
+    expect(names(JSON.parse(readFileSync(output, "utf8")))).toEqual(
+      expect.arrayContaining(["API_GATEWAY_AUDIT_RETENTION_KEY", "RETENTION_RECIPIENTS_SECRET"]),
+    );
+  });
+
+  it("still refuses to deploy without a required secret", () => {
+    const secrets = secretsFromExample();
+    delete secrets.DATABASE_URL;
+
+    const result = render({ DEPLOY_SECRETS: JSON.stringify(secrets) });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Missing GitHub secrets: DATABASE_URL");
+  });
 });

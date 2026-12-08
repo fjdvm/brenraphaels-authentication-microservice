@@ -2,7 +2,7 @@ import { canReadShopSettings } from "@/lib/auth/role-authority";
 import { hashToken, safeEqual } from "./tokens";
 import type { HandoffPorts, IntegrationSessionRecord } from "./handoff";
 
-export type StaffProfile = { name: string; username: string; email: string; role: string };
+export type StaffProfile = { name: string; username: string; email: string; role: string; /** The User was created after the tour shipped; sent to HRMS as `tour_eligible`, not as part of `staff`. */ tourEligible?: boolean };
 
 export type StoredIntegrationSession = IntegrationSessionRecord & { revokedAt: Date | null };
 
@@ -102,7 +102,7 @@ export async function validateAccess(
   const staff = settings ? await ports.findStaffProfile(session.userId) : null;
   const settingsRole = staff && canReadShopSettings(staff.role);
   if (
-    !(await ports.isUserEligible(session.userId)) ||
+    !(await ports.isUserEligible(session.userId, ports.now())) ||
     (settings ? !settingsRole : !(await ports.hasActiveGrantInModule(session.userId, system.id, request.moduleName)))
   ) {
     return { ...validationFailure("access_denied"), system: identified, userId: session.userId };
@@ -163,7 +163,7 @@ export async function listAccessibleSystems(
     return { ...validationFailure("invalid_handle"), system: identified };
   }
 
-  if (!(await ports.isUserEligible(session.userId))) {
+  if (!(await ports.isUserEligible(session.userId, ports.now()))) {
     return { ...validationFailure("access_denied"), system: identified, userId: session.userId };
   }
 

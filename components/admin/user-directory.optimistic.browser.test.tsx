@@ -48,6 +48,8 @@ function renderDirectory(overrides: { remove?: Action; restore?: Action } = {}) 
     resend: vi.fn(async () => ({ status: "success" as const, message: "Sent" })),
     remove: overrides.remove ?? vi.fn<Action>(async () => ({ error: null })),
     restore: overrides.restore ?? vi.fn<Action>(async () => ({ error: null })),
+    deactivate: vi.fn(async () => ({ error: null })),
+    reactivate: vi.fn(async () => ({ error: null })),
   };
 
   const view = (users: ManagedUser[]) => <UserDirectory actions={actions} signedInUserId="u1" canWrite users={users} />;

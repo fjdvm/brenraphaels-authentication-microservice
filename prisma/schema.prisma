@@ -69,16 +69,48 @@ model User {
   mustChangePassword  Boolean              @default(true)
   isDeleted           Boolean              @default(false)
   deletedAt           DateTime?
+  // Set once, by the daily job, when a User Deleted for the retention period has had Name, Username and Email replaced (ticket #346).
+  anonymizedAt        DateTime?
+  // HRMS access cut-off: the User is disabled from this moment on. A stored moment checked at validation time, never a job (ADR-0001, ADR-0005).
+  cutOffAt            DateTime?
+  cutOffReason        String?
+  cutOffRequestedBy   String?
+  // Manual Deactivate only (ticket #356): the Administrator's remark (never sent to HRMS) and when the cut-off was recorded.
+  cutOffRemark        String?              @db.VarChar(300)
+  cutOffSetAt         DateTime?
+  // Set once when the User is created and never changed again; sent to HRMS in the sign-in check so a new Staff member is offered the welcome tour (ticket #349).
+  tourEligible        Boolean              @default(false)
   role                Role                 @relation(fields: [roleId], references: [id])
   accessGrants        AccessGrant[]        @relation("AccessGrantUser")
   accessGrantsMade    AccessGrant[]        @relation("AccessGrantGrantedBy")
   handoffCodes        HandoffCode[]
   integrationSessions IntegrationSession[]
+  accessCutOffNotices AccessCutOffNotice[]
+}
+
+// Notices to HRMS about manual Deactivate and Reactivate, kept until HRMS acknowledges them (ticket #357). Never holds the remark.
+model AccessCutOffNotice {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model UsernameSequence {
   year       Int @id
   lastNumber Int
+}
+
+/// Attempt limit counter (ticket #372). `key` is sha256 of scope and value; no raw address, Username or Email.
+model AuthAttemptCounter {
+  key             String   @id
+  count           Int
+  windowStartedAt DateTime @db.Timestamptz(3)
+
+  @@index([windowStartedAt])
 }
 
 model AccessGrant {

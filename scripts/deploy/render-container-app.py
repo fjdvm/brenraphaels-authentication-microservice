@@ -8,10 +8,14 @@ import sys
 secrets = json.loads(os.environ['DEPLOY_SECRETS'])
 keys = re.findall(r'^([A-Z_]+)=', Path('.env.production.example').read_text(), re.M)
 keys.remove('NEXT_PUBLIC_APP_URL')
-required = keys + ['GHCR_PULL_TOKEN']
-missing = [key for key in required if not secrets.get(key)]
+# Features that switch themselves off without their secret, so a deploy never waits on them:
+# deleting System Logs (the manage:retention gateway key) and the retention recipients endpoint.
+OPTIONAL = {'API_GATEWAY_AUDIT_RETENTION_KEY', 'RETENTION_RECIPIENTS_SECRET'}
+missing = [key for key in keys + ['GHCR_PULL_TOKEN'] if key not in OPTIONAL and not secrets.get(key)]
 if missing:
     sys.exit('Missing GitHub secrets: ' + ', '.join(missing))
+keys = [key for key in keys if secrets.get(key)]
+required = keys + ['GHCR_PULL_TOKEN']
 
 # `az containerapp create --yaml` replaces the whole configuration, so the custom
 # domain must be declared here or every deploy silently unbinds it (see #220).

@@ -53,7 +53,11 @@ A non-administrative Role for the person overseeing the whole business. Its Acce
 _Avoid_: GM, Admin.
 
 **System Logs**:
-The audit history of this portal's authentication and administrative activity, including login/logout, password actions, User changes, and AccessGrant changes. Each event records who acted, what happened, when, and the outcome. Held only in the audit-logs service (the Portal writes as its Authentication Source and keeps no local copy).
+The audit history of this portal's authentication and administrative activity, including login/logout, password actions, User changes, and AccessGrant changes. Each event records who acted, what happened, when, and the outcome. Held only in the audit-logs service (the Portal writes as its Authentication Source and keeps no local copy). Not kept forever: see Audit log retention.
+
+**Audit log retention**:
+The settings page where an Admin, the CEO or a VP downloads System Logs as JSON before they are deleted, and where only an Admin deletes them by hand (older than 1, 3 or 6 months), always after downloading exactly what goes. Automatically, the audit-logs service deletes each quarter's System Logs from a week after the quarter ends, but only once someone has downloaded them; it emails the Admin, CEO and VP 7 and 3 days before, and every 3 days while a deletion waits for a download. A quarter still waiting when the next one ends is deleted with it. The only admin screen a VP can open.
+_Avoid_: Purge settings, Log cleanup.
 
 **User**:
 A named individual with a login to this portal, created by an Administrator and identified by a system-generated Username rather than one they choose themselves. Every User has an Email. Users sign in with their Username and password and never type their Email to log in; the Email is where credentials and password-reset links are delivered.
@@ -80,13 +84,21 @@ _Avoid_: Reset password, forgot password (that is the User-initiated flow below)
 The User-initiated way to regain access: from the login page a User asks for a reset, and a time-limited link is emailed to their Email, through which they set a new password themselves. Distinct from Resend credentials, where an Administrator issues the new password. Completing it leaves the User Active, not Awaiting first login.
 _Avoid_: Resend credentials, Temporary password.
 
+**Attempt limit**:
+How many failed sign-ins or Forgot password requests the Portal accepts from one address, or from one address for one Username, within a window before it refuses with "Too many attempts" and records that as an Audit Event. It never refuses a Username for everyone, so nobody can lock a real User out; many failures on one Username only add a warning to the System Logs.
+_Avoid_: Lockout, locked user (a User whose access is cut off is Disabled, below).
+
 **Deleted User**:
 A User an Administrator has removed, but who is retained rather than erased: unable to log in, while their Username, Email, and full AccessGrant history stay intact for audit purposes. If the same person needs the portal again, their existing User is restored — a Username or Email is never reissued to a different person.
-_Avoid_: Deactivated user, disabled user, removed user.
+_Avoid_: Removed user. (A Deactivated, or Disabled, User is a different thing, below.)
 
 **AccessGrant**:
 The one fact that actually determines whether a User can reach a given Module right now — independent of their Role or any AccessTemplate, which only ever mattered at creation time. Checking a Module for a User creates an AccessGrant; unchecking it revokes that AccessGrant without erasing it, so a User's full grant/revoke history for a Module survives even after it's later re-granted.
 _Avoid_: Permission, UserModuleAccess, Access record.
+
+**Disabled User**:
+A User whose access has been cut off, by HRMS or by an Administrator: the cut-off moment is set and not after now. The UI word is **Deactivated**: an Administrator's Deactivate and Reactivate act on this same state, with a reason (Suspended or Other for Administrators, Resigned, Terminated or AWOL for HRMS) and, for a manual Deactivate, a remark kept in the Portal log only. They are refused everywhere a Deleted User is, with the same message, so every System stops at its next protected request. Unlike a Deleted User nothing about the User changes: Username, Email, password and AccessGrants stay as they were, and the User is never removed. The moment is stored and checked at validation time, never applied by a job.
+_Avoid_: Suspended user, locked user, a second "deactivated" flag. (Say Deactivated in the UI; in code and logs it is still the cut-off.)
 
 **Accessible System**:
 A System in which a non-Deleted User currently holds at least one active AccessGrant on any of its Modules. Derived from AccessGrants, never granted or stored itself — there is no coarser "grant the whole System" action.

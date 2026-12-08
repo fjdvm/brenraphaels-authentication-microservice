@@ -27,8 +27,3 @@ export function viewEntries(entries: AuditLogEntry[], filter: LocalLogFilter, so
     .filter((entry) => (!filter.outcome || entry.outcome === filter.outcome) && (!filter.system || entry.system === filter.system))
     .sort(COMPARE[sort]);
 }
-
-/** The Systems present in the loaded events, for a dropdown. */
-export function entrySystems(entries: AuditLogEntry[]): string[] {
-  return [...new Set(entries.map((entry) => entry.system))].sort((a, b) => a.localeCompare(b));
-}

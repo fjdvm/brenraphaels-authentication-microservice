@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   lifecycle: vi.fn(),
   resend: vi.fn(),
   access: vi.fn(),
+  lift: vi.fn(),
   requestWrite: vi.fn(),
 }));
 
@@ -24,13 +25,17 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/server", () => ({ auth: { getSession: mocks.getSession } }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique } } }));
 vi.mock("@/lib/account-requests/fulfillment.server", () => ({ markRequestSeen: mocks.requestWrite, fulfillAccountRequest: mocks.requestWrite, resendRequestLogin: mocks.requestWrite }));
+vi.mock("@/lib/account-requests/bulk.server", () => ({ bulkCreateAccountRequests: mocks.requestWrite }));
+vi.mock("@/lib/account-requests/bulk-decline.server", () => ({ bulkDeclineAccountRequests: mocks.requestWrite }));
 vi.mock("@/lib/account-requests/decline.server", () => ({ declineRequest: mocks.requestWrite }));
 vi.mock("@/lib/cache/portal-reads", () => ({ invalidatePortalReads: vi.fn() }));
 vi.mock("@/lib/admin/user-provisioning.server", () => ({ createProductionProvisioningPorts: mocks.provisioning }));
 vi.mock("@/lib/admin/user-lifecycle.server", () => ({ createProductionLifecyclePorts: mocks.lifecycle }));
 vi.mock("@/lib/admin/credential-resend.server", () => ({ createProductionResendPorts: mocks.resend }));
+vi.mock("@/lib/access-cutoff/manual.server", () => ({ createProductionManualPorts: mocks.lift }));
 vi.mock("@/lib/admin/user-access.server", () => ({ createProductionAccessPorts: mocks.access }));
 
+import { deactivateUserAction, reactivateUserAction } from "./access-cutoff";
 import {
   createUserAction,
   deleteUserAction,
@@ -38,6 +43,7 @@ import {
   restoreUserAction,
   updateUserAccessAction,
 } from "./users";
+import { bulkCreateRequestsAction, bulkDeclineRequestsAction } from "./account-requests-bulk";
 import {
   createRequestUserAction,
   declineAccountRequestAction,
@@ -73,10 +79,14 @@ describe("a CEO is refused every User and Account request write", () => {
     ["update access", () => updateUserAccessAction({ error: null, saved: false, fieldErrors: {} }, form())],
     ["delete", () => deleteUserAction({ error: null }, form())],
     ["restore", () => restoreUserAction({ error: null }, form())],
+    ["deactivate", () => deactivateUserAction("u-2", { reason: "Suspended", remark: "Pending review.", when: "now" })],
+    ["reactivate", () => reactivateUserAction("u-2")],
     ["resend credentials", () => resendCredentialsAction("u-2")],
     ["mark a request Seen", () => seeAccountRequestAction("r-1")],
     ["create an account from a request", () => createRequestUserAction("r-1", { error: null, fieldErrors: {} }, form())],
     ["resend a request's login details", () => resendRequestLoginAction("r-1")],
+    ["bulk create accounts from requests", () => bulkCreateRequestsAction(["r-1", "r-2"])],
+    ["bulk decline requests", () => bulkDeclineRequestsAction(["r-1"], { reason: "Duplicate request" })],
     ["decline a request", () => declineAccountRequestAction("r-1", { reason: "Duplicate request" })],
   ];
 
@@ -84,7 +94,7 @@ describe("a CEO is refused every User and Account request write", () => {
     asRole("CEO");
 
     await expect(write()).rejects.toThrow("forbidden:403");
-    for (const port of [mocks.provisioning, mocks.lifecycle, mocks.resend, mocks.access, mocks.requestWrite]) {
+    for (const port of [mocks.provisioning, mocks.lifecycle, mocks.resend, mocks.access, mocks.lift, mocks.requestWrite]) {
       expect(port).not.toHaveBeenCalled();
     }
   });

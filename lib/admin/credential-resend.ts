@@ -19,8 +19,8 @@ export type ResendPorts = {
     markAwaitingFirstLogin(id: string): Promise<void>;
   };
   credentials: {
-    /** Replaces the sign-in password and ends the User's existing sessions. */
-    replacePassword(neonAuthUserId: string, password: string): Promise<void>;
+    /** Replaces the sign-in password and ends the User's existing sessions, except `keepSessionId`. */
+    replacePassword(neonAuthUserId: string, password: string, options?: { keepSessionId?: string }): Promise<void>;
   };
   mailer: CredentialsMailer;
   /** Null when email can be sent; otherwise why not. Checked before any password is replaced. */

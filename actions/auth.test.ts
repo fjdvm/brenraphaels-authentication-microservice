@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   updateMany: vi.fn(),
   signInEmail: vi.fn(),
-  changePassword: vi.fn(),
+  getSession: vi.fn(),
+  replacePassword: vi.fn(),
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
   signOut: vi.fn(),
@@ -16,7 +17,20 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((destination: string) => {
     throw new Error(`redirect:${destination}`);
   }),
+  address: vi.fn<() => Promise<string | null>>(),
+  clock: new Date("2026-12-08T10:00:00Z"),
+  limiter: null as null | import("@/lib/auth/attempt-limit").AttemptLimiter,
 }));
+
+// The attempt limit runs on an in-memory store with a test clock (ticket #372).
+vi.mock("@/lib/auth/attempt-limit.server", () => ({
+  attemptLimiter: {
+    attempt: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["attempt"]>) => mocks.limiter!.attempt(...args),
+    release: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["release"]>) => mocks.limiter!.release(...args),
+    clear: (...args: Parameters<import("@/lib/auth/attempt-limit").AttemptLimiter["clear"]>) => mocks.limiter!.clear(...args),
+  },
+}));
+vi.mock("@/lib/auth/client-address.server", () => ({ clientAddress: () => mocks.address() }));
 
 vi.mock("server-only", () => ({}));
 
@@ -35,10 +49,14 @@ vi.mock("@/lib/auth/server", () => ({
   auth: {
     signIn: { email: mocks.signInEmail },
     signOut: mocks.signOut,
-    changePassword: mocks.changePassword,
+    getSession: mocks.getSession,
     requestPasswordReset: mocks.requestPasswordReset,
     resetPassword: mocks.resetPassword,
   },
+}));
+
+vi.mock("@/lib/auth/identity-provisioner", () => ({
+  createNeonAuthCredentialIssuer: () => ({ replacePassword: mocks.replacePassword }),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -63,6 +81,14 @@ import {
   resetPasswordAction,
 } from "./auth";
 import { getPortalUser, requirePasswordChangeUser } from "@/lib/auth/session";
+import { createAttemptLimiter, createMemoryAttemptStore } from "@/lib/auth/attempt-limit";
+
+beforeEach(() => {
+  mocks.clock = new Date("2026-12-08T10:00:00Z");
+  mocks.limiter = createAttemptLimiter(createMemoryAttemptStore(), () => mocks.clock);
+  mocks.address.mockResolvedValue("203.0.113.9");
+});
+const advance = (seconds: number) => { mocks.clock = new Date(mocks.clock.getTime() + seconds * 1000); };
 import { resetLinkParams } from "@/lib/auth/reset-link";
 import {
   RETURN_INTENT_TTL_MS,
@@ -97,7 +123,7 @@ describe("loginAction", () => {
 
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { username: "2026-ADMIN-001" },
-      select: { id: true, email: true, isDeleted: true, mustChangePassword: true },
+      select: { id: true, email: true, isDeleted: true, cutOffAt: true, mustChangePassword: true },
     });
     expect(mocks.signInEmail).toHaveBeenCalledWith({
       email: "admin@example.com",
@@ -108,6 +134,7 @@ describe("loginAction", () => {
   it.each([
     ["unknown Username", null, { error: null }],
     ["Deleted User", { id: "d", email: "deleted@example.com", isDeleted: true, mustChangePassword: false }, { error: null }],
+    ["Disabled User", { id: "x", email: "cut@example.com", isDeleted: false, cutOffAt: new Date(Date.now() - 1000), mustChangePassword: false }, { error: null }],
     ["wrong password", { id: "w", email: "admin@example.com", isDeleted: false, mustChangePassword: false }, { error: { message: "invalid" } }],
   ])("returns the same error for a %s", async (_case, user, signInResult) => {
     mocks.findUnique.mockResolvedValue(user);
@@ -207,10 +234,112 @@ describe("loginAction", () => {
   });
 });
 
+describe("loginAction attempt limit", () => {
+  const user = { id: "alice-id", email: "alice@example.com", isDeleted: false, mustChangePassword: false };
+  const wrong = () => loginAction({ error: null }, validForm("2026-alice-001", "wr0ng-pw"));
+  const limited = { error: "Too many attempts. Try again in 15 minutes." };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findUnique.mockResolvedValue(user);
+    mocks.signInEmail.mockResolvedValue({ error: { message: "invalid" } });
+  });
+
+  it("refuses the sixth failure from one address for one Username without trying the password", async () => {
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    mocks.signInEmail.mockClear();
+    mocks.findUnique.mockClear();
+
+    expect(await wrong()).toEqual(limited);
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
+    expect(JSON.stringify(mocks.record.mock.calls.at(-1))).not.toContain("wr0ng-pw");
+  });
+
+  it("still tries the same Username from another address", async () => {
+    for (let i = 0; i < 5; i += 1) await wrong();
+    mocks.address.mockResolvedValue("198.51.100.7");
+    mocks.signInEmail.mockClear();
+
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(mocks.signInEmail).toHaveBeenCalledOnce();
+  });
+
+  it("limits an unknown Username the same way, so nothing can be probed", async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("does not count a refused attempt, and the right password works once the window ends", async () => {
+    for (let i = 0; i < 5; i += 1) await wrong();
+    advance(899);
+    expect(await wrong()).toEqual({ error: "Too many attempts. Try again in 1 minute." });
+    advance(1);
+
+    mocks.signInEmail.mockResolvedValue({ error: null });
+    await expect(loginAction({ error: null }, validForm("2026-alice-001", "right-pw"))).rejects.toThrow("redirect:/");
+  });
+
+  it("clears the pair after a successful sign-in", async () => {
+    for (let i = 0; i < 4; i += 1) await wrong();
+    mocks.signInEmail.mockResolvedValueOnce({ error: null });
+    await expect(loginAction({ error: null }, validForm("2026-alice-001", "right-pw"))).rejects.toThrow("redirect:/");
+
+    for (let i = 0; i < 5; i += 1) expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("refuses the 21st failure from one address across Usernames", async () => {
+    for (let i = 0; i < 20; i += 1) {
+      await loginAction({ error: null }, validForm(`2026-user-${String(i).padStart(3, "0")}`, "wr0ng-pw"));
+    }
+    expect(await loginAction({ error: null }, validForm("2026-user-999", "wr0ng-pw"))).toEqual(limited);
+  });
+
+  it("records spread-out guessing on one Username once, without refusing it", async () => {
+    for (let i = 0; i < 51; i += 1) {
+      mocks.address.mockResolvedValue(`198.51.100.${i}`);
+      expect(await wrong()).toEqual({ error: "Invalid credentials" });
+    }
+    const warnings = mocks.record.mock.calls.filter(([event]) => event.detail === "Many failed sign-ins for this Username");
+    expect(warnings).toEqual([[{ action: "auth.login", outcome: "FAILURE", targetUserId: "alice-id", detail: "Many failed sign-ins for this Username" }]]);
+  });
+
+  it("lets at most five of many simultaneous guesses reach Neon Auth", async () => {
+    mocks.signInEmail.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { error: { message: "invalid" } };
+    });
+    await Promise.all(Array.from({ length: 20 }, () => wrong()));
+    expect(mocks.signInEmail).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not use up the address limit with successful sign-ins", async () => {
+    mocks.signInEmail.mockResolvedValue({ error: null });
+    for (let i = 0; i < 25; i += 1) {
+      await expect(loginAction({ error: null }, validForm(`2026-user-${String(i).padStart(3, "0")}`, "right-pw"))).rejects.toThrow("redirect:/");
+    }
+    mocks.signInEmail.mockResolvedValue({ error: { message: "invalid" } });
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
+  });
+
+  it("limits requests with no client address in one shared bucket", async () => {
+    mocks.address.mockResolvedValue(null);
+    for (let i = 0; i < 5; i += 1) await wrong();
+    expect(await wrong()).toEqual(limited);
+  });
+
+  it("does not count a form that fails validation", async () => {
+    for (let i = 0; i < 10; i += 1) await loginAction({ error: null }, validForm("", ""));
+    expect(await wrong()).toEqual({ error: "Invalid credentials" });
+  });
+});
+
 describe("changePasswordAction", () => {
   const validPasswordChange = (overrides: Record<string, string> = {}) => {
     const form = new FormData();
-    form.set("currentPassword", "temporary-password");
     form.set("password", "New-passw0rd");
     form.set("confirmation", "New-passw0rd");
     for (const [name, value] of Object.entries(overrides)) form.set(name, value);
@@ -229,7 +358,8 @@ describe("changePasswordAction", () => {
       isAdministrator: true,
       roleName: "Admin",
     });
-    mocks.changePassword.mockResolvedValue({ error: null });
+    mocks.getSession.mockResolvedValue({ data: { user: { id: "neon-user" }, session: { id: "this-session" } } });
+    mocks.replacePassword.mockResolvedValue(undefined);
     mocks.update.mockResolvedValue({});
   });
 
@@ -239,25 +369,34 @@ describe("changePasswordAction", () => {
     ["a password without a number", { password: "Password!", confirmation: "Password!" }, "Add at least one number."],
     ["a password without a special character", { password: "Passw0rd1", confirmation: "Passw0rd1" }, "Add at least one special character."],
     ["mismatched passwords", { confirmation: "different-password" }, "The new passwords don't match."],
-    ["the current password reused", { currentPassword: "Temp-passw0rd", password: "Temp-passw0rd", confirmation: "Temp-passw0rd" }, "Choose a password different from your current one."],
   ])("rejects %s", async (_case, fields, error) => {
     await expect(
       changePasswordAction({ error: null }, validPasswordChange(fields)),
     ).resolves.toEqual({ error });
 
-    expect(mocks.changePassword).not.toHaveBeenCalled();
+    expect(mocks.replacePassword).not.toHaveBeenCalled();
   });
 
-  it("rejects an incorrect temporary password", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+  it("refuses when the password can't be saved, and keeps the User awaiting first login", async () => {
+    mocks.replacePassword.mockRejectedValue(new Error("db down"));
 
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
-    ).resolves.toEqual({ error: "Your current password is incorrect." });
+    ).resolves.toEqual({ error: "Your password couldn't be saved. Try again." });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses when there is no central session", async () => {
+    mocks.getSession.mockResolvedValue({ data: null });
+
+    await expect(
+      changePasswordAction({ error: null }, validPasswordChange()),
+    ).resolves.toEqual({ error: "Your password couldn't be saved. Try again." });
+    expect(mocks.replacePassword).not.toHaveBeenCalled();
   });
 
   it("records password-change success and failure without passwords", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.replacePassword.mockRejectedValueOnce(new Error("db down"));
     await changePasswordAction({ error: null }, validPasswordChange());
     expect(mocks.record).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -267,7 +406,6 @@ describe("changePasswordAction", () => {
       }),
     );
 
-    mocks.changePassword.mockResolvedValue({ error: null });
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
     ).rejects.toThrow("redirect:/");
@@ -290,15 +428,13 @@ describe("changePasswordAction", () => {
     expect(mocks.record).not.toHaveBeenCalled();
   });
 
-  it("marks the User Active, revokes other sessions, and opens the portal", async () => {
+  it("marks the User Active, revokes other sessions but keeps this one, and opens the portal", async () => {
     await expect(
       changePasswordAction({ error: null }, validPasswordChange()),
     ).rejects.toThrow("redirect:/");
 
-    expect(mocks.changePassword).toHaveBeenCalledWith({
-      currentPassword: "temporary-password",
-      newPassword: "New-passw0rd",
-      revokeOtherSessions: true,
+    expect(mocks.replacePassword).toHaveBeenCalledWith("neon-user", "New-passw0rd", {
+      keepSessionId: "this-session",
     });
     expect(mocks.update).toHaveBeenCalledWith({
       where: { id: "portal-user" },
@@ -500,6 +636,80 @@ describe("resetPasswordAction", () => {
   });
 });
 
+describe("password reset attempt limit", () => {
+  const forgotForm = (email: string) => {
+    const form = new FormData();
+    form.set("email", email);
+    return form;
+  };
+  const resetForm = () => {
+    const form = new FormData();
+    form.set("token", "a-guessed-reset-token");
+    form.set("password", "New-passw0rd");
+    form.set("confirmation", "New-passw0rd");
+    return form;
+  };
+  const sent = { error: null, message: "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes." };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_APP_URL = "https://portal.example.test";
+    process.env.NEON_AUTH_COOKIE_SECRET = "a-test-secret-that-is-at-least-thirty-two-characters";
+    mocks.requestPasswordReset.mockResolvedValue({ error: null });
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false });
+    mocks.resetPassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.queryRaw.mockResolvedValue([]);
+  });
+
+  it("refuses the sixth reset request from one address in an hour", async () => {
+    for (let i = 0; i < 5; i += 1) expect(await forgotPasswordAction({ error: null }, forgotForm(`p${i}@example.test`))).toEqual(sent);
+    mocks.requestPasswordReset.mockClear();
+
+    expect(await forgotPasswordAction({ error: null }, forgotForm("p9@example.test"))).toEqual({ error: "Too many attempts. Try again in 60 minutes." });
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+  });
+
+  it("silently sends no fourth email for one Email in an hour, with the usual reply", async () => {
+    for (let i = 0; i < 3; i += 1) {
+      mocks.address.mockResolvedValue(`198.51.100.${i}`);
+      await forgotPasswordAction({ error: null }, forgotForm("person@example.test"));
+    }
+    mocks.address.mockResolvedValue("198.51.100.200");
+    mocks.requestPasswordReset.mockClear();
+
+    expect(await forgotPasswordAction({ error: null }, forgotForm("Person@Example.test"))).toEqual(sent);
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+  });
+
+  it("does not count a reset request whose Email fails validation", async () => {
+    for (let i = 0; i < 10; i += 1) await forgotPasswordAction({ error: null }, forgotForm("not-an-email"));
+    expect(await forgotPasswordAction({ error: null }, forgotForm("person@example.test"))).toEqual(sent);
+  });
+
+  it("refuses the 11th reset attempt from one address without checking the token", async () => {
+    const invalid = { error: "This reset link is invalid or has expired. Request a new one." };
+    for (let i = 0; i < 10; i += 1) expect(await resetPasswordAction({ error: null }, resetForm())).toEqual(invalid);
+    mocks.queryRaw.mockClear();
+    mocks.resetPassword.mockClear();
+
+    expect(await resetPasswordAction({ error: null }, resetForm())).toEqual({ error: "Too many attempts. Try again in 15 minutes." });
+    expect(mocks.queryRaw).not.toHaveBeenCalled();
+    expect(mocks.resetPassword).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
+    expect(JSON.stringify(mocks.record.mock.calls.at(-1))).not.toContain("a-guessed-reset-token");
+  });
+
+  it("does not count a reset form with no token", async () => {
+    const empty = new FormData();
+    for (let i = 0; i < 12; i += 1) await resetPasswordAction({ error: null }, empty);
+    mocks.queryRaw.mockClear();
+    await resetPasswordAction({ error: null }, resetForm());
+    expect(mocks.queryRaw).toHaveBeenCalled();
+  });
+});
+
 describe("returning to a System after central login", () => {
   const request = {
     system: "CRMS",
@@ -524,7 +734,8 @@ describe("returning to a System after central login", () => {
       mustChangePassword: false,
     });
     mocks.signInEmail.mockResolvedValue({ error: null });
-    mocks.changePassword.mockResolvedValue({ error: null });
+    mocks.getSession.mockResolvedValue({ data: { user: { id: "neon-user" }, session: { id: "this-session" } } });
+    mocks.replacePassword.mockResolvedValue(undefined);
     mocks.update.mockResolvedValue({});
     vi.mocked(requirePasswordChangeUser).mockResolvedValue({
       id: "portal-user",
@@ -546,7 +757,6 @@ describe("returning to a System after central login", () => {
 
   const changeWith = (token?: string) => {
     const form = new FormData();
-    form.set("currentPassword", "temporary-password");
     form.set("password", "New-passw0rd");
     form.set("confirmation", "New-passw0rd");
     if (token !== undefined) form.set("ri", token);
@@ -583,10 +793,10 @@ describe("returning to a System after central login", () => {
   });
 
   it("does not resume before the password change has actually succeeded", async () => {
-    mocks.changePassword.mockResolvedValue({ error: { message: "invalid" } });
+    mocks.replacePassword.mockRejectedValue(new Error("db down"));
 
     await expect(changeWith(issueReturnIntent(request))).resolves.toEqual({
-      error: "Your current password is incorrect.",
+      error: "Your password couldn't be saved. Try again.",
     });
   });
 

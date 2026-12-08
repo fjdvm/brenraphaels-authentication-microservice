@@ -98,6 +98,7 @@ export function createNeonAuthIdentityProvisioner(
 /**
  * Replaces a credential identity's password and ends its sessions, so the previous
  * password and any signed-in device stop working the moment fresh credentials are issued.
+ * `keepSessionId` spares the one session the User is changing their own password from.
  */
 export function createNeonAuthCredentialIssuer(
   connectionString = process.env.DATABASE_URL,
@@ -109,7 +110,8 @@ export function createNeonAuthCredentialIssuer(
   const sql = neon(connectionString);
 
   return {
-    async replacePassword(neonAuthUserId, password) {
+    async replacePassword(neonAuthUserId, password, options = {}) {
+      const keepSessionId = options.keepSessionId ?? null;
       const passwordHash = await hashCredentialPassword(password);
 
       const updated = (await sql`
@@ -122,6 +124,7 @@ export function createNeonAuthCredentialIssuer(
         removed_sessions AS (
           DELETE FROM neon_auth.session
           WHERE "userId" IN (SELECT "userId" FROM updated_account)
+            AND (${keepSessionId}::text IS NULL OR id::text <> ${keepSessionId}::text)
         )
         SELECT "userId"::text AS id FROM updated_account
       `) as { id: string }[];

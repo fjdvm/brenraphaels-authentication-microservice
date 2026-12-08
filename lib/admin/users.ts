@@ -6,6 +6,7 @@ import { PORTAL_READS_TAG } from "@/lib/cache/portal-reads";
 
 import { prisma } from "@/lib/db/prisma";
 
+import { toCutOffView } from "@/lib/access-cutoff/display";
 import type { ManagedUser, UserStatus } from "./user-directory";
 
 function getUserStatus(user: {
@@ -34,6 +35,11 @@ export async function listUsers(): Promise<ManagedUser[]> {
       email: true,
       isDeleted: true,
       mustChangePassword: true,
+      cutOffAt: true,
+      cutOffReason: true,
+      cutOffRequestedBy: true,
+      cutOffSetAt: true,
+      cutOffRemark: true,
       role: { select: { name: true, isAdministrator: true } },
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { username: "asc" }],
@@ -49,5 +55,6 @@ export async function listUsers(): Promise<ManagedUser[]> {
     isAdministrator: user.role.isAdministrator,
     status: getUserStatus(user),
     mustChangePassword: user.mustChangePassword,
+    cutOff: toCutOffView(user),
   }));
 }

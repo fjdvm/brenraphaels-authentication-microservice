@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createAccountRequestStore } from "./store";
 import { handleAccountRequest, handleAccountRequestOptions, handleAccountRequestAction } from "./endpoints";
+import { handleStartDateChange } from "./start-date";
 import { declineAccountRequest, createDeclineStore } from "./decline";
 import { hashToken } from "../integrations/tokens";
 import { stubNotificationsService } from "../notifications/test-support";
@@ -138,4 +139,51 @@ it("returns login_sent as the current status once login delivery is confirmed", 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ status: "login_sent" });
   }
+});
+
+const dateCall = (date: unknown, secret = "secret") => new Request("https://portal.test/x", {
+  method: "POST", headers: { authorization: `Basic ${Buffer.from(`HRMS:${secret}`).toString("base64")}` }, body: JSON.stringify({ startDate: date }),
+});
+const stored = async (reference: string) => (await db.query<{ s: string; n: string }>(`SELECT to_char("startDate",'YYYY-MM-DD') s, to_char("neededFrom",'YYYY-MM-DD') n FROM "AccountRequest" WHERE reference=$1`, [reference])).rows[0];
+
+it("moves the start date of an open request, keeps neededFrom, and tells Administrators once per change", async () => {
+  const body = { ...payload, reference: "RQ-0360", employee: { ...payload.employee, workEmail: "move@example.com" } };
+  expect((await handleAccountRequest(request(body), ports)).status).toBe(201);
+  const before = notifications.sent.length;
+  const moved = await handleStartDateChange(dateCall("2026-12-15"), "RQ-0360", ports);
+  expect(moved.status).toBe(200);
+  expect(await moved.json()).toEqual({ status: "requested" });
+  expect(await stored("RQ-0360")).toEqual({ s: "2026-12-15", n: "2026-11-30" });
+  const sent = notifications.sent.slice(before);
+  expect(sent.map(n => n.userIds).sort()).toEqual([["admin"], ["ceo"]]);
+  expect(JSON.stringify(sent)).toContain("1 Dec 2026");
+  expect(JSON.stringify(sent)).toContain("15 Dec 2026");
+  // The same date again is idempotent: no change, no second notice.
+  const repeat = await handleStartDateChange(dateCall("2026-12-15"), "RQ-0360", ports);
+  expect(repeat.status).toBe(200);
+  expect(notifications.sent.length).toBe(before + sent.length);
+  // A further change notifies again.
+  expect((await handleStartDateChange(dateCall("2026-12-20"), "RQ-0360", ports)).status).toBe(200);
+  expect(notifications.sent.length).toBe(before + sent.length * 2);
+  expect(await stored("RQ-0360")).toEqual({ s: "2026-12-20", n: "2026-11-30" });
+});
+
+it("refuses a closed request with its status and changes nothing", async () => {
+  const before = notifications.sent.length;
+  const created = await handleStartDateChange(dateCall("2026-12-25"), "RQ-0005", ports);
+  expect(created.status).toBe(409);
+  expect(await created.json()).toEqual({ status: "login_sent" });
+  const cancelled = await handleStartDateChange(dateCall("2026-12-25"), "RQ-0343", ports);
+  expect(cancelled.status).toBe(409);
+  expect(await cancelled.json()).toEqual({ status: "cancelled" });
+  expect(notifications.sent.length).toBe(before);
+  expect((await stored("RQ-0343")).s).toBe("2026-12-01");
+});
+
+it("authenticates, validates and scopes the start date call", async () => {
+  expect((await handleStartDateChange(dateCall("2026-12-15", "bad"), "RQ-0360", ports)).status).toBe(401);
+  expect((await handleStartDateChange(dateCall("2026-12-15"), "invalid", ports)).status).toBe(400);
+  expect((await handleStartDateChange(dateCall("tomorrow"), "RQ-0360", ports)).status).toBe(400);
+  expect((await handleStartDateChange(dateCall(undefined), "RQ-0360", ports)).status).toBe(400);
+  expect((await handleStartDateChange(dateCall("2026-12-15"), "RQ-9999", ports)).status).toBe(404);
 });

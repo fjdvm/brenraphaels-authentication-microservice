@@ -11,10 +11,12 @@ import { useTrackedTransition } from "@/hooks/use-loading-bar";
 
 type ResendCredentialsButtonProps = {
   username: string;
+  /** Icon only, when the row is short of space (it also shows Deactivate). */
+  compact?: boolean;
   action: () => Promise<ResendOutcome>;
 };
 
-export function ResendCredentialsButton({ username, action }: ResendCredentialsButtonProps) {
+export function ResendCredentialsButton({ username, action, compact = false }: ResendCredentialsButtonProps) {
   const [isPending, startTransition] = useTrackedTransition();
 
   function resend() {
@@ -44,7 +46,7 @@ export function ResendCredentialsButton({ username, action }: ResendCredentialsB
         variant="row-action"
       >
         {isPending ? <Spinner /> : <Mail aria-hidden="true" />}
-        Resend
+        {compact ? null : "Resend"}
       </Button>
   );
 }

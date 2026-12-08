@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
+import { AccessCutOffStatus } from "@/components/admin/access-cut-off-status";
+import { DeactivateButton } from "@/components/admin/deactivate-button";
+import { ReactivateButton } from "@/components/admin/reactivate-button";
 import { ResendCredentialsButton } from "@/components/admin/resend-credentials-button";
 import { UserLifecycleButton } from "@/components/admin/user-lifecycle-button";
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +26,12 @@ import {
   type UserSort,
   type UserStatus,
   type UserTab,
+  withCutOffStatus,
 } from "@/lib/admin/user-directory";
 import type { ResendOutcome } from "@/lib/admin/user-form-state";
 import type { LifecycleFormState } from "@/lib/admin/user-lifecycle-state";
+import { describeCutOff } from "@/lib/access-cutoff/display";
+import type { DeactivationInput } from "@/lib/validations/cutoff";
 import { SUPER_ADMIN_ROLE_NAME } from "@/lib/seed-data";
 import { cn } from "@/lib/utils/cn";
 import { uiLabel } from "@/lib/utils/ui-label";
@@ -42,12 +48,16 @@ type Props = {
     resend: (userId: string) => Promise<ResendOutcome>;
     remove: LifecycleAction;
     restore: LifecycleAction;
+    /** Deactivate and Reactivate (a manual cut-off and its removal); offered only with Full access. */
+    deactivate: (userId: string, input: DeactivationInput) => Promise<LifecycleFormState>;
+    reactivate: (userId: string) => Promise<LifecycleFormState>;
   };
 };
 
 const STATUS_BADGE: Record<UserStatus, "success" | "warning" | "danger"> = {
   Active: "success",
   "Awaiting first login": "warning",
+  Deactivated: "warning",
   Deleted: "danger",
 };
 
@@ -56,6 +66,7 @@ const STATUSES: { value: "" | UserStatus; label: string }[] = [
   { value: "", label: "All statuses" },
   { value: "Active", label: "Active" },
   { value: "Awaiting first login", label: "Awaiting first login" },
+  { value: "Deactivated", label: "Deactivated" },
   { value: "Deleted", label: "Deleted" },
 ];
 const SORTS: { value: UserSort; label: string }[] = [
@@ -67,7 +78,10 @@ const SORTS: { value: UserSort; label: string }[] = [
 
 /** Figma "Portal · User management": summary, filters and the Users table. */
 export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite, actions }: Props) {
-  const { value: users, refusal, run } = useOptimisticUpdate(confirmedUsers, applyLifecycleChange);
+  const { value: optimisticUsers, refusal, run } = useOptimisticUpdate(confirmedUsers, applyLifecycleChange);
+  // The clock is read once per draw: a cut-off passing needs no job, the screen simply shows it.
+  const now = new Date();
+  const users = withCutOffStatus(optimisticUsers, now);
   const [tab, setTab] = useState<UserTab>("all");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
@@ -101,17 +115,19 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
     { label: "Total users", value: summary.total, hint: "In the portal" },
     { label: "Active", value: summary.active, hint: "Can log in" },
     { label: "Admins", value: summary.superAdmins, hint: "Full access to every system" },
+    { label: "Deactivated", value: summary.deactivated, hint: "Can be reactivated" },
     { label: "Deleted", value: summary.deleted, hint: "Can be restored" },
   ];
   const tabs: { value: UserTab; label: string; count: number }[] = [
     { value: "all", label: "All", count: summary.total },
     { value: "active", label: "Active", count: summary.active },
+    { value: "deactivated", label: "Deactivated", count: summary.deactivated },
     { value: "deleted", label: "Deleted", count: summary.deleted },
   ];
 
   return (
     <>
-      <ul aria-label="User summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ul aria-label="User summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map((stat) => (
           <li className={cn(panel, "flex flex-col gap-1.5 px-5 py-4 leading-[normal]")} key={stat.label}>
             <p className="text-[13px] font-medium text-on-surface-variant">{stat.label}</p>
@@ -181,6 +197,9 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
             <tbody>
               {shown.map((user) => {
                 const isDeleted = user.status === "Deleted";
+                const cutOff = describeCutOff(user.cutOff, now);
+                const isDisabled = cutOff?.state === "disabled";
+                const canDeactivate = !isDeleted && !isDisabled && user.id !== signedInUserId;
                 const canDelete = !isDeleted && user.id !== signedInUserId && user.roleName !== SUPER_ADMIN_ROLE_NAME;
 
                 return (
@@ -203,6 +222,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
                       <Badge className="whitespace-nowrap" variant={STATUS_BADGE[user.status]}>
                         {user.status}
                       </Badge>
+                      <AccessCutOffStatus cutOff={user.cutOff} now={now} showBadge={false} />
                     </td>
                     <td className="py-3.5">
                       {canWrite ? (
@@ -213,7 +233,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
                               Access
                             </Link>
                           </Button>
-                          {isDeleted ? (
+                          {isDisabled ? null : isDeleted ? (
                             <UserLifecycleButton
                               mode="restore"
                               onConfirm={(userId) => change("restored", userId)}
@@ -222,8 +242,14 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
                               username={user.username}
                             />
                           ) : (
-                            <ResendCredentialsButton action={() => actions.resend(user.id)} username={user.username} />
+                            <ResendCredentialsButton action={() => actions.resend(user.id)} compact={canDeactivate} username={user.username} />
                           )}
+                          {canDeactivate ? (
+                            <DeactivateButton action={actions.deactivate} name={`${user.firstName} ${user.lastName}`} userId={user.id} username={user.username} />
+                          ) : null}
+                          {user.cutOff && !isDeleted ? (
+                            <ReactivateButton action={actions.reactivate} cutOff={user.cutOff} name={`${user.firstName} ${user.lastName}`} userId={user.id} username={user.username} />
+                          ) : null}
                           {canDelete ? (
                             <UserLifecycleButton
                               mode="delete"

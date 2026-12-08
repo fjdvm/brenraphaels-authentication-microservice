@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
+import { reactivateUserAction } from "@/actions/access-cutoff";
 import { updateUserAccessAction } from "@/actions/users";
 import { EditUserAccessForm } from "@/components/admin/edit-user-access-form";
 import { UserManagementScreen } from "@/components/admin/user-management-screen";
@@ -33,6 +34,7 @@ export default async function UserAccessPage({ params }: { params: Promise<{ id:
       <EditUserAccessForm
         action={updateUserAccessAction}
         key={user.id}
+        reactivate={reactivateUserAction}
         roles={roles.map(({ id: roleId, name }) => ({ id: roleId, name }))}
         systems={systems}
         user={user}

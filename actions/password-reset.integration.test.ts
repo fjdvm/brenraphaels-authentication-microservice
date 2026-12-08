@@ -7,6 +7,11 @@ const neon = vi.hoisted(() => ({ request: vi.fn(), reset: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
   auth: { requestPasswordReset: neon.request, resetPassword: neon.reset },
 }));
+// Counters in a shared test database would carry over between runs; the limit has its own tests (ticket #372).
+vi.mock("@/lib/auth/attempt-limit.server", async () => {
+  const { createAttemptLimiter, createMemoryAttemptStore } = await import("@/lib/auth/attempt-limit");
+  return { attemptLimiter: createAttemptLimiter(createMemoryAttemptStore()) };
+});
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
 }));

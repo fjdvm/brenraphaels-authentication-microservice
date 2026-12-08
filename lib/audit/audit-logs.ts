@@ -147,6 +147,8 @@ const CATALOG: Record<AuditAction, { action: string; label: string }> = {
   "auth.password_reset_request": { action: "password.forgot_requested", label: "Requested Forgot password link" },
   "auth.password_reset": { action: "password.forgot_completed", label: "Completed Forgot password" },
   "account_request.decline": { action: "account_request.declined", label: "Declined Account request" },
+  "account_request.bulk_create": { action: "account_request.bulk_created", label: "Bulk created Account requests" },
+  "account_request.bulk_decline": { action: "account_request.bulk_declined", label: "Bulk declined Account requests" },
   "user.create": { action: "user.created", label: "Created User" },
   "user.delete": { action: "user.deleted", label: "Deleted User" },
   "user.restore": { action: "user.restored", label: "Restored User" },
@@ -156,6 +158,9 @@ const CATALOG: Record<AuditAction, { action: string; label: string }> = {
   "user.access_update": { action: "access_grant.granted", label: "Updated User access" },
   "access.grant": { action: "access_grant.granted", label: "Granted Module access" },
   "access.revoke": { action: "access_grant.revoked", label: "Revoked Module access" },
+  "user.access_cutoff_requested": { action: "user.access_cutoff_requested", label: "Requested access cut-off" },
+  "user.access_cutoff_withdrawn": { action: "user.access_cutoff_withdrawn", label: "Withdrew access cut-off" },
+  "users.anonymize_run": { action: "users.anonymized", label: "Anonymized deleted Users" },
   "integration.authorize": { action: "system.handoff_authorized", label: "Authorized a System sign-in" },
   "integration.exchange": { action: "system.handoff_exchanged", label: "Exchanged a System sign-in code" },
   "integration.validate": { action: "system.handoff_denied", label: "Denied a System request" },
@@ -245,7 +250,8 @@ function filterParams(filters: AuditLogFilters, params = new URLSearchParams()):
 const ANONYMOUS_ACTOR = { type: "anonymous", id: "unauthenticated", display_name: "Unauthenticated visitor" };
 const PORTAL_TARGET = { type: "portal", id: "portal", display_name: "Portal" };
 
-const MAX_DETAIL_LENGTH = 200;
+// Room for a manual Deactivate remark of up to 300 characters and its prefix.
+const MAX_DETAIL_LENGTH = 400;
 
 function sanitizeDetail(detail: string | null | undefined): string | null {
   if (!detail) {
@@ -360,7 +366,8 @@ export function createAuditClient(config: ClientConfig): AuditClient {
         const names = await describeUsers(config.users, [...new Set(ids)], config.timeoutMs ?? DEFAULT_TIMEOUT_MS);
         const person = (id: string) => ({ type: PORTAL_USER_ACTOR, id, display_name: names.get(id) ?? id });
 
-        const actor = event.actorId ? person(event.actorId) : ANONYMOUS_ACTOR;
+        const actor = event.systemActor ? { type: "system", id: event.systemActor.id, display_name: event.systemActor.name }
+          : event.actorId ? person(event.actorId) : ANONYMOUS_ACTOR;
         const targetUser = event.targetUserId ? person(event.targetUserId) : null;
 
         const body = JSON.stringify({
@@ -629,16 +636,4 @@ export async function readLastPasswordChange(
   } catch {
     return null;
   }
-}
-
-/** The System and Action names the Activity log's dropdowns offer; names only, no events. */
-export async function readMemberActivityOptions(
-  client: AuditClient,
-  viewer: { id: string } | null,
-): Promise<AuditFilterOptions> {
-  if (!viewer?.id) {
-    throw new Error("Activity log: sign in required");
-  }
-
-  return client.filterOptions();
 }

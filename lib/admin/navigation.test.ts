@@ -6,9 +6,9 @@ describe("ADMIN_NAVIGATION", () => {
   it("gives every administrative destination a labelled, reachable entry point", () => {
     expect(ADMIN_NAVIGATION.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/admin/access", label: "Access" },
-      { href: "/admin/users", label: "User management" },
-      { href: "/admin/account-requests", label: "Account requests" },
-      { href: "/admin/system-logs", label: "System logs" },
+      { href: "/admin/users", label: "User Management" },
+      { href: "/admin/account-requests", label: "Account Requests" },
+      { href: "/admin/system-logs", label: "System Logs" },
     ]);
   });
 
@@ -18,19 +18,20 @@ describe("ADMIN_NAVIGATION", () => {
 });
 
 describe("SIDEBAR_NAVIGATION", () => {
-  it("adds My logs after the administrative destinations", () => {
+  it("adds My logs after the administrative destinations, then Audit log retention", () => {
     expect(SIDEBAR_NAVIGATION.map(({ href, label }) => ({ href, label }))).toEqual([
       { href: "/admin/access", label: "Access" },
-      { href: "/admin/users", label: "User management" },
-      { href: "/admin/account-requests", label: "Account requests" },
-      { href: "/admin/system-logs", label: "System logs" },
-      { href: "/my-logs", label: "Activity log" },
+      { href: "/admin/users", label: "User Management" },
+      { href: "/admin/account-requests", label: "Account Requests" },
+      { href: "/admin/system-logs", label: "System Logs" },
+      { href: "/my-logs", label: "Activity Log" },
+      { href: "/settings/log-retention", label: "Audit Log Retention" },
     ]);
   });
 });
 
 describe("SIDEBAR_SECTIONS", () => {
-  it("groups the sidebar as Access, MANAGEMENT and AUDIT", () => {
+  it("groups the sidebar as Access, MANAGEMENT, AUDIT and SETTINGS", () => {
     expect(
       SIDEBAR_SECTIONS.map(({ label, destinations }) => ({
         label,
@@ -40,6 +41,7 @@ describe("SIDEBAR_SECTIONS", () => {
       { label: undefined, hrefs: ["/admin/access"] },
       { label: "MANAGEMENT", hrefs: ["/admin/users", "/admin/account-requests"] },
       { label: "AUDIT", hrefs: ["/admin/system-logs", "/my-logs"] },
+      { label: "SETTINGS", hrefs: ["/settings/log-retention"] },
     ]);
   });
 });

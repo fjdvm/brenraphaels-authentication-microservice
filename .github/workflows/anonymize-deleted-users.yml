@@ -1,0 +1,31 @@
+name: Anonymize deleted Users
+
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anonymize-deleted-users
+  cancel-in-progress: false
+
+jobs:
+  anonymize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Anonymize Users Deleted for the retention period
+        env:
+          PORTAL_URL: https://portal.buildwrite.me
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$PORTAL_URL"
+          test -n "$CRON_SECRET"
+          curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 --max-time 300 \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "${PORTAL_URL%/}/api/cron/anonymize-deleted-users"

@@ -1,10 +1,9 @@
 import "server-only";
 
-import { isIP } from "node:net";
-
 import { cacheLife, cacheTag } from "next/cache";
 import { headers } from "next/headers";
 
+import { clientAddressFrom } from "@/lib/auth/client-address";
 import { getPortalUser } from "@/lib/auth/session";
 import { invalidatePortalReads, PORTAL_READS_TAG } from "@/lib/cache/portal-reads";
 import { prisma } from "@/lib/db/prisma";
@@ -14,7 +13,6 @@ import {
   createAuditClient,
   readLastPasswordChange,
   readMemberActivity,
-  readMemberActivityOptions,
   readMyLogs,
   exportSystemLogs,
   readSystemLogOptions,
@@ -59,10 +57,9 @@ const client = createAuditClient({
 async function requestContext(): Promise<RequestContext> {
   try {
     const incoming = await headers();
-    const forwarded = incoming.get("x-forwarded-for")?.split(",")[0]?.trim();
-
     return {
-      ipAddress: forwarded && isIP(forwarded) ? forwarded : null,
+      // The same trusted address the attempt limit counts (ticket #372).
+      ipAddress: clientAddressFrom(incoming.get("x-forwarded-for")),
       userAgent: incoming.get("user-agent"),
       requestId: incoming.get("x-vercel-id") ?? incoming.get("x-request-id"),
     };
@@ -121,13 +118,9 @@ export async function listMyLogEvents(filters: AuditLogFilters): Promise<AuditLo
 }
 
 
-/** A non-administrative User's Activity log: own events, narrowed by System and Action. */
+/** A non-administrative User's Activity log: own events by date range. */
 export async function listMemberActivity(filters: AuditLogFilters): Promise<AuditLogPage> {
   return readMemberActivity(displayClient, await getPortalUser(), filters);
-}
-
-export async function listMemberActivityOptions(): Promise<AuditFilterOptions> {
-  return readMemberActivityOptions(displayClient, await getPortalUser());
 }
 
 /** The signed-in User's last successful password change; null when there is none or it can't be read. */

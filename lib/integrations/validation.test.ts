@@ -31,6 +31,7 @@ type World = {
   /** What a stale browser cookie / signed identity token would still say. Never consulted. */
   staleCachedSession: { valid: true };
   outage: boolean;
+  tourEligible?: boolean;
 };
 
 function createWorld() {
@@ -90,7 +91,7 @@ function createWorld() {
     async findStaffProfile() {
       guard();
 
-      return { name: "Ada Okafor", username: "ada.okafor", email: "ada@example.com", role: "Customer Support" };
+      return { name: "Ada Okafor", username: "ada.okafor", email: "ada@example.com", role: "Customer Support", ...(world.tourEligible === undefined ? {} : { tourEligible: world.tourEligible }) };
     },
     async isCentralSessionActive(id) {
       guard();
@@ -231,8 +232,27 @@ describe("live session and Module validation", () => {
         email: "ada@example.com",
         role: "Customer Support",
       },
+      tour_eligible: false,
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("carries the tour mark beside staff for a tour-eligible User, and nothing else about the response changes", async () => {
+    ctx.world.tourEligible = true;
+    const body = await (await validate(await signInTo("CRMS"))).json();
+    expect(body).toEqual({
+      active: true, user_id: "user-1", system: "CRMS", module: "Dashboard",
+      staff: { id: "user-1", name: "Ada Okafor", username: "ada.okafor", email: "ada@example.com", role: "Customer Support" },
+      tour_eligible: true,
+    });
+    expect(body.staff).not.toHaveProperty("tourEligible");
+  });
+
+  it("reads as not eligible for a User the mark was never set on, and a reader that ignores unknown fields still gets everything it reads today", async () => {
+    ctx.world.tourEligible = false;
+    const { tour_eligible: mark, ...older } = await (await validate(await signInTo("CRMS"))).json();
+    expect(mark).toBe(false);
+    expect(Object.keys(older).sort()).toEqual(["active", "module", "staff", "system", "user_id"]);
   });
 
   it("keeps working request after request while nothing has changed", async () => {
