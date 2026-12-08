@@ -5,6 +5,10 @@ import { handleRecipients } from "@/lib/integrations/recipients";
 export async function POST(request: Request): Promise<Response> {
   return handleRecipients(request, {
     findSystemByName: prismaHandoffPorts.findSystemByName,
+    async listNamesByIds(ids) {
+      const users = await prisma.user.findMany({ where: { id: { in: ids }, isDeleted: false }, select: { id: true, firstName: true, lastName: true } });
+      return users.map(user => ({ id: user.id, name: `${user.firstName} ${user.lastName}` }));
+    },
     async listEligibleStaff(systemId) {
       const users = await prisma.user.findMany({
         where: { isDeleted: false, mustChangePassword: false, accessGrants: { some: { revokedAt: null, module: { systemId, retiredAt: null } } } },
