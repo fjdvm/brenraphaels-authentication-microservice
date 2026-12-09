@@ -14,7 +14,7 @@ import { CreateUserForm } from "./create-user-form";
 
 const roles = [
   { id: "r-general-manager", name: "General Manager", templateModuleIds: ["p-dash", "p-sales", "c-dash"] },
-  { id: "r-cashier", name: "Cashier", templateModuleIds: ["p-sales"] },
+  { id: "r-staff", name: "Staff/Employee", templateModuleIds: ["p-sales"] },
   { id: "r-blank", name: "VP", templateModuleIds: [] },
 ];
 
@@ -71,7 +71,7 @@ describe("Create user form", () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.selectOptions(screen.getByLabelText("Role"), "r-cashier");
+    await user.selectOptions(screen.getByLabelText("Role"), "r-staff");
 
     const sales = systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" }) as HTMLInputElement;
     expect(sales.checked).toBe(true);
@@ -115,7 +115,7 @@ describe("Create user form", () => {
     await user.type(screen.getByLabelText("First name"), "Juan");
     await user.type(screen.getByLabelText("Last name"), "Dela Cruz");
     await user.type(screen.getByLabelText("Email"), "juan@example.com");
-    await user.selectOptions(screen.getByLabelText("Role"), "r-cashier");
+    await user.selectOptions(screen.getByLabelText("Role"), "r-staff");
     await user.click(systemGroup("CREOMS").getByRole("checkbox", { name: "Select all" }));
     await user.click(screen.getByRole("button", { name: /create user/i }));
 
@@ -124,7 +124,7 @@ describe("Create user form", () => {
     expect(data.get("firstName")).toBe("Juan");
     expect(data.get("lastName")).toBe("Dela Cruz");
     expect(data.get("email")).toBe("juan@example.com");
-    expect(data.get("roleId")).toBe("r-cashier");
+    expect(data.get("roleId")).toBe("r-staff");
     expect(data.getAll("moduleIds").sort()).toEqual(["c-dash", "p-sales"]);
   });
 
@@ -139,7 +139,7 @@ describe("Create user form", () => {
     await user.type(screen.getByLabelText("First name"), "Juan");
     await user.type(screen.getByLabelText("Last name"), "Dela Cruz");
     await user.type(screen.getByLabelText("Email"), "juan@example.com");
-    await user.selectOptions(screen.getByLabelText("Role"), "r-cashier");
+    await user.selectOptions(screen.getByLabelText("Role"), "r-staff");
     await user.click(systemGroup("POS").getByRole("checkbox", { name: "Dashboard" }));
     await user.click(screen.getByRole("button", { name: /create user/i }));
 
@@ -147,7 +147,7 @@ describe("Create user form", () => {
     expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("Juan");
     expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe("Dela Cruz");
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("juan@example.com");
-    expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("r-cashier");
+    expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("r-staff");
     expect((systemGroup("POS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(true);
     expect((systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" }) as HTMLInputElement).checked).toBe(true);
   });
@@ -178,7 +178,7 @@ describe("Create user form", () => {
     renderForm();
 
     expect(screen.getByText("0 modules selected across 0 systems")).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText("Role"), "r-cashier");
+    await user.selectOptions(screen.getByLabelText("Role"), "r-staff");
 
     expect(systemGroup("POS").getByText("1 of 2")).toBeTruthy();
     expect(systemGroup("CREOMS").getByText("0 of 1")).toBeTruthy();
@@ -193,7 +193,7 @@ describe("Create user form", () => {
   it("lists the Roles and marks every field as required", () => {
     renderForm();
 
-    expect(screen.getByText("Roles: General Manager, Cashier, VP")).toBeTruthy();
+    expect(screen.getByText("Roles: General Manager, Staff/Employee, VP")).toBeTruthy();
     for (const label of ["First name", "Last name", "Email", "Role"]) {
       expect(screen.getByLabelText(label).getAttribute("aria-required")).toBe("true");
     }
@@ -207,7 +207,7 @@ describe("Create user form", () => {
   });
 
   describe("from an Account request", () => {
-    const request = { id: "rq", reference: "RQ-0014", requesterName: "Ana T.", note: "Only sales", firstName: "Carla", lastName: "Domingo", email: "carla@x.ph", roleId: "r-cashier", moduleIds: ["p-sales"] };
+    const request = { id: "rq", reference: "RQ-0014", requesterName: "Ana T.", note: "Only sales", firstName: "Carla", lastName: "Domingo", email: "carla@x.ph", roleId: "r-staff", moduleIds: ["p-sales"] };
     const open = (action = vi.fn<(previous: CreateUserFormState, data: FormData) => Promise<CreateUserFormState>>().mockResolvedValue({ error: null, fieldErrors: {} })) => {
       render(<CreateUserForm action={action} request={request} roles={roles} systems={systems} />);
       return action;
@@ -217,7 +217,7 @@ describe("Create user form", () => {
       open();
       expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("Carla");
       expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("carla@x.ph");
-      expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("r-cashier");
+      expect((screen.getByLabelText("Role") as HTMLSelectElement).value).toBe("r-staff");
       expect((systemGroup("POS").getByRole("checkbox", { name: "Sales Processing" }) as HTMLInputElement).checked).toBe(true);
       expect(screen.getByText("Filled in from request RQ-0014")).toBeTruthy();
       expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/admin/account-requests");
@@ -232,6 +232,66 @@ describe("Create user form", () => {
       await user.click(screen.getByRole("button", { name: /Create user/ }));
       await waitFor(() => expect(action).toHaveBeenCalled());
       expect(action.mock.calls[0][1].getAll("moduleIds")).toEqual(["p-sales", "c-dash"]);
+    });
+  });
+
+  describe("Role-limited System access", () => {
+    const limitedRoles = [
+      { id: "r-crms-manager", name: "CRMS Manager", templateModuleIds: ["c-orders", "c-mgmt", "h-dash"] },
+      { id: "r-cashier", name: "Cashier", templateModuleIds: ["p-sales", "c-orders"] },
+      { id: "r-qa", name: "QA Officer", templateModuleIds: [] },
+      { id: "r-cook", name: "Head Cook", templateModuleIds: [] },
+      { id: "r-staff", name: "Staff/Employee", templateModuleIds: [] },
+    ];
+    const allSystems = [
+      { id: "s-crms", name: "CRMS", modules: [{ id: "c-orders", name: "Orders" }, { id: "c-mgmt", name: "Management" }] },
+      { id: "s-hrms", name: "HRMS", modules: [{ id: "h-dash", name: "Dashboard" }] },
+      { id: "s-ims", name: "IMS", modules: [{ id: "i-inv", name: "Inventory" }] },
+      { id: "s-pos", name: "POS", modules: [{ id: "p-sales", name: "Sales Processing" }] },
+    ];
+    const enabledSystems = () =>
+      allSystems
+        .map((system) => (system.name === "CRMS" ? "CREOMS" : system.name))
+        .filter((name) => !(systemGroup(name).getByRole("checkbox", { name: "Select all" }) as HTMLInputElement).disabled);
+
+    async function pick(roleId: string) {
+      const user = userEvent.setup();
+      render(<CreateUserForm action={vi.fn()} roles={limitedRoles} systems={allSystems} />);
+      await user.selectOptions(screen.getByLabelText("Role"), roleId);
+      return user;
+    }
+
+    it("leaves a CREOMS Manager only CREOMS and drops other Systems from the template", async () => {
+      await pick("r-crms-manager");
+      expect(enabledSystems()).toEqual(["CREOMS"]);
+      expect((systemGroup("HRMS").getByRole("checkbox", { name: "Dashboard" }) as HTMLInputElement).checked).toBe(false);
+      expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Management" }) as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByText("2 modules selected across 1 system")).toBeTruthy();
+    });
+
+    it("leaves a Cashier only POS", async () => {
+      await pick("r-cashier");
+      expect(enabledSystems()).toEqual(["POS"]);
+      expect(systemGroup("HRMS").getByText("Not available for this role.")).toBeTruthy();
+      expect(screen.getByText("1 module selected across 1 system")).toBeTruthy();
+    });
+
+    it.each(["r-qa", "r-cook"])("leaves %s only IMS", async (roleId) => {
+      await pick(roleId);
+      expect(enabledSystems()).toEqual(["IMS"]);
+    });
+
+    it("keeps CREOMS Management from Staff/Employee, and Select all skips it", async () => {
+      const user = await pick("r-staff");
+      expect(enabledSystems()).toEqual(["CREOMS", "HRMS", "IMS", "POS"]);
+      const management = systemGroup("CREOMS").getByRole("checkbox", { name: "Management" }) as HTMLInputElement;
+      expect(management.disabled).toBe(true);
+
+      const selectAll = systemGroup("CREOMS").getByRole("checkbox", { name: "Select all" }) as HTMLInputElement;
+      await user.click(selectAll);
+      expect((systemGroup("CREOMS").getByRole("checkbox", { name: "Orders" }) as HTMLInputElement).checked).toBe(true);
+      expect(management.checked).toBe(false);
+      expect(selectAll.checked).toBe(true);
     });
   });
 });

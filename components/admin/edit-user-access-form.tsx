@@ -13,6 +13,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { describeCutOff, type CutOffView } from "@/lib/access-cutoff/display";
 import type { SelectableSystem } from "@/lib/admin/module-selection";
+import { pruneToRole } from "@/lib/admin/role-system-access";
 import {
   initialEditUserAccessFormState,
   type EditUserAccessFormState,
@@ -60,8 +61,9 @@ export function EditUserAccessForm({ action, reactivate, user, roles, systems }:
   // An earlier result is not shown while the next save is waiting on the server.
   const state = isPending ? initialEditUserAccessFormState : settled;
   const [roleId, setRoleId] = useState(user.roleId);
-  // Changing the Role deliberately leaves the checkboxes alone: only grants decide access.
+  // Changing the Role keeps every box it may still hold; the rest are unticked and disabled.
   const [moduleIds, setModuleIds] = useState(user.activeModuleIds);
+  const roleName = roles.find((role) => role.id === roleId)?.name ?? null;
   const { fieldErrors } = state;
   const now = new Date();
   const cutOff = describeCutOff(user.cutOff, now);
@@ -129,7 +131,11 @@ export function EditUserAccessForm({ action, reactivate, user, roles, systems }:
                     className="w-60 appearance-none rounded-lg border border-input bg-surface py-2 pr-9 pl-3 text-sm leading-[normal] text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
                     id="roleId"
                     name="roleId"
-                    onChange={(event) => setRoleId(event.target.value)}
+                    onChange={(event) => {
+                      const nextRoleId = event.target.value;
+                      setRoleId(nextRoleId);
+                      setModuleIds((current) => pruneToRole(roles.find((role) => role.id === nextRoleId)?.name, systems, current));
+                    }}
                     value={roleId}
                   >
                     {roles.map((role) => (
@@ -144,7 +150,7 @@ export function EditUserAccessForm({ action, reactivate, user, roles, systems }:
                   />
                 </div>
                 <p className="text-xs text-on-surface-variant" id="roleId-hint">
-                  Changing a role never changes the modules below.
+                  Changing a role unticks the modules it cannot use.
                 </p>
                 {fieldErrors.roleId ? (
                   <p className="w-full text-xs text-danger-text" id="roleId-error" role="alert">
@@ -158,7 +164,7 @@ export function EditUserAccessForm({ action, reactivate, user, roles, systems }:
                   {fieldErrors.moduleIds}
                 </p>
               ) : null}
-              <ModuleAccessMatrix density="dialog" setSelected={setModuleIds}
+              <ModuleAccessMatrix density="dialog" roleName={roleName} setSelected={setModuleIds}
                 selected={moduleIds} systems={systems} />
             </DialogBody>
             <DialogFooter>
