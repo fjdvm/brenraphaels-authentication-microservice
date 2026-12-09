@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { EditUserAccessForm } from "./edit-user-access-form";
 
 const roles = [
-  { id: "r-cashier", name: "Cashier" },
+  { id: "r-staff", name: "Staff/Employee" },
   { id: "r-ceo", name: "CEO" },
 ];
 
@@ -29,7 +29,7 @@ const reactivate = vi.fn(async () => ({ error: null }));
 
 const user = {
   id: "u-1",
-  roleId: "r-cashier",
+  roleId: "r-staff",
   activeModuleIds: ["p-sales"],
   firstName: "Juan",
   lastName: "Dela Cruz",
@@ -62,7 +62,7 @@ describe("Edit user access form", () => {
     renderForm();
 
     const dialog = within(screen.getByRole("dialog", { name: "Edit access · Juan Dela Cruz" }));
-    expect(dialog.getByText(/2026-JD-001 · Cashier\. Changes apply the next time they open a system\./)).toBeTruthy();
+    expect(dialog.getByText(/2026-JD-001 · Staff\/Employee\. Changes apply the next time they open a system\./)).toBeTruthy();
     expect(group("POS").getByText("1 of 2")).toBeTruthy();
   });
 
@@ -239,5 +239,29 @@ describe("Edit user access form", () => {
 
     expect(screen.getByText("Access ends 31 Dec 2099, 11:59 PM")).toBeTruthy();
     expect(screen.queryByText("Deactivated")).toBeNull();
+  });
+
+  it("unticks and disables what the new Role may not hold", async () => {
+    const userEvents = userEvent.setup();
+    const action = vi.fn<(previous: EditUserAccessFormState, data: FormData) => Promise<EditUserAccessFormState>>();
+    action.mockResolvedValue({ error: null, saved: true, fieldErrors: {} });
+    render(
+      <EditUserAccessForm
+        action={action}
+        reactivate={reactivate}
+        roles={[...roles, { id: "r-real-cashier", name: "Cashier" }]}
+        systems={systems}
+        user={{ ...user, activeModuleIds: ["p-sales", "c-dash"] }}
+      />,
+    );
+
+    await userEvents.selectOptions(screen.getByLabelText("Role"), "r-real-cashier");
+
+    expect(box("CREOMS", "Overview").checked).toBe(false);
+    expect(box("CREOMS", "Overview").disabled).toBe(true);
+    expect(box("POS", "Sales Processing").checked).toBe(true);
+    await userEvents.click(screen.getByRole("button", { name: /save access/i }));
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    expect(action.mock.calls[0][1].getAll("moduleIds")).toEqual(["p-sales"]);
   });
 });

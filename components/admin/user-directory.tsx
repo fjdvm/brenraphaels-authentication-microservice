@@ -1,6 +1,6 @@
 "use client";
 
-import { Key, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Key, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -76,6 +76,8 @@ const SORTS: { value: UserSort; label: string }[] = [
   { value: "role-asc", label: "Role A–Z" },
 ];
 
+const PAGE_SIZE = 10;
+
 /** Figma "Portal · User management": summary, filters and the Users table. */
 export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite, actions }: Props) {
   const { value: optimisticUsers, refusal, run } = useOptimisticUpdate(confirmedUsers, applyLifecycleChange);
@@ -88,9 +90,20 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
   const searchId = useId();
   const [status, setStatus] = useState<"" | UserStatus>("");
   const [sort, setSort] = useState<UserSort>("name-asc");
+  const [page, setPage] = useState(0);
 
   const summary = summarizeUsers(users);
   const shown = sortUsers(filterUsers(users, { tab, query, role, status }), sort);
+  // Paged in the browser: the screen already holds every User. Clamped when a filter or delete shrinks the list.
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageStart = currentPage * PAGE_SIZE;
+  const paged = shown.slice(pageStart, pageStart + PAGE_SIZE);
+  /** Any change to what is shown starts again at page 1. */
+  const refilter = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setPage(0);
+  };
   const refusedUser = refusal && users.find((user) => user.id === refusal.change.userId);
   const refusalMessage = refusal
     ? `${refusal.change.to === "deleted" ? "Could not delete" : "Could not restore"} ${refusedUser ? refusedUser.username : "the user"}: ${refusal.reason}`
@@ -140,7 +153,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
       <StatusTabs
         active={tab}
         label="Filter by status"
-        onSelect={setTab}
+        onSelect={refilter(setTab)}
         tabs={tabs.map((entry) => ({ key: entry.value, label: entry.label, count: entry.count }))}
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -150,7 +163,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
             <input
               className="w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-placeholder"
               id={searchId}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => refilter(setQuery)(event.target.value)}
               placeholder="Search name, username or email"
               type="search"
               value={query}
@@ -158,12 +171,12 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
           </label>
           <FilterSelect
             label="Role"
-            onChange={setRole}
+            onChange={refilter(setRole)}
             options={[{ value: "", label: "All roles" }, ...roles.map((name) => ({ value: name, label: uiLabel(name) }))]}
             value={role}
           />
-          <FilterSelect label="Status" onChange={(value) => setStatus(value as "" | UserStatus)} options={STATUSES} value={status} />
-          <FilterSelect label="Sort" onChange={(value) => setSort(value as UserSort)} options={SORTS} value={sort} />
+          <FilterSelect label="Status" onChange={(value) => refilter(setStatus)(value as "" | UserStatus)} options={STATUSES} value={status} />
+          <FilterSelect label="Sort" onChange={(value) => refilter(setSort)(value as UserSort)} options={SORTS} value={sort} />
         </div>
       </StatusTabs>
 
@@ -195,7 +208,7 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
               </tr>
             </thead>
             <tbody>
-              {shown.map((user) => {
+              {paged.map((user) => {
                 const isDeleted = user.status === "Deleted";
                 const cutOff = describeCutOff(user.cutOff, now);
                 const isDisabled = cutOff?.state === "disabled";
@@ -267,6 +280,21 @@ export function UserDirectory({ users: confirmedUsers, signedInUserId, canWrite,
               })}
             </tbody>
           </table>
+          {shown.length > PAGE_SIZE ? (
+            <nav aria-label="Pages" className="flex items-center gap-2 border-t border-table-divider pt-3 pb-2 leading-[normal]">
+              <p className="flex-1 text-[13px] text-on-surface-variant">
+                Showing {pageStart + 1}–{pageStart + paged.length} of {shown.length}
+              </p>
+              <Button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} size="row" variant="row-action">
+                <ChevronLeft aria-hidden="true" />
+                Previous
+              </Button>
+              <Button disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)} size="row" variant="row-action">
+                <ChevronRight aria-hidden="true" />
+                Next
+              </Button>
+            </nav>
+          ) : null}
         </div>
       )}
     </>

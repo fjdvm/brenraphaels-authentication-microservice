@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { summarizeSelection, type SelectableSystem } from "@/lib/admin/module-selection";
+import { pruneToRole } from "@/lib/admin/role-system-access";
 import {
   initialCreateUserFormState,
   type CreateUserFormState,
@@ -92,14 +93,18 @@ export function CreateUserForm({ action, roles, systems, request }: CreateUserFo
   const [roleId, setRoleId] = useState(request?.roleId ?? "");
   const [moduleIds, setModuleIds] = useState<string[]>(request?.moduleIds ?? []);
   const { fieldErrors } = state;
-  const selection = summarizeSelection(systems, moduleIds);
-  const matchesRequest = Boolean(request) && request!.roleId === roleId && request!.moduleIds.length === moduleIds.length && request!.moduleIds.every((id) => moduleIds.includes(id));
+  const roleName = roles.find((role) => role.id === roleId)?.name ?? null;
+  // Only Modules the chosen Role may hold are posted: disabled boxes never submit.
+  const allowedModuleIds = pruneToRole(roleName, systems, moduleIds);
+  const selection = summarizeSelection(systems, allowedModuleIds);
+  const matchesRequest = Boolean(request) && request!.roleId === roleId && request!.moduleIds.length === allowedModuleIds.length && request!.moduleIds.every((id) => allowedModuleIds.includes(id));
 
   function chooseRole(nextRoleId: string) {
     setRoleId(nextRoleId);
     // The AccessTemplate is only a creation-time starting point for the checkboxes.
     const role = roles.find((candidate) => candidate.id === nextRoleId);
-    setModuleIds(role ? [...role.templateModuleIds] : []);
+    // A template never ticks a box the Role may not hold.
+    setModuleIds(role ? pruneToRole(role.name, systems, role.templateModuleIds) : []);
   }
 
   // Submitting through onSubmit rather than the form `action` prop stops React 19 from
@@ -227,7 +232,7 @@ export function CreateUserForm({ action, roles, systems, request }: CreateUserFo
             </p>
           </div>
           <FieldError id="moduleIds-error" message={fieldErrors.moduleIds} />
-          <ModuleAccessMatrix setSelected={setModuleIds} selected={moduleIds} systems={systems} />
+          <ModuleAccessMatrix roleName={roleName} setSelected={setModuleIds} selected={allowedModuleIds} systems={systems} />
           <p aria-live="polite" className="text-[13px] font-medium text-identity">
             {plural(selection.modules, "module")} selected across {plural(selection.systems, "system")}
             {request ? (matchesRequest ? " · matches the request" : " · differs from the request") : ""}

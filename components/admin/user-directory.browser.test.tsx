@@ -56,6 +56,51 @@ const row = (username: string) => screen.getByRole("row", { name: new RegExp(use
 describe("UserDirectory", () => {
   afterEach(cleanup);
 
+  describe("pages", () => {
+    const many = Array.from({ length: 23 }, (_, index) => {
+      const n = String(index + 1).padStart(2, "0");
+      return user({ id: `p${n}`, username: `2026-PG-0${n}`, firstName: `Person${n}`, lastName: "Page", roleName: index % 2 ? "Cashier" : "Staff / Employee" });
+    });
+    const renderMany = () => render(<UserDirectory actions={actions} signedInUserId="u1" canWrite users={many} />);
+
+    it("shows 10 Users a page and moves with Previous and Next", async () => {
+      const ui = userEvent.setup();
+      renderMany();
+
+      expect(rows()).toHaveLength(10);
+      expect(screen.getByText("Showing 1–10 of 23")).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Previous" }) as HTMLButtonElement).disabled).toBe(true);
+
+      await ui.click(screen.getByRole("button", { name: "Next" }));
+      expect(screen.getByText("Showing 11–20 of 23")).toBeTruthy();
+      expect(row("2026-PG-011")).toBeTruthy();
+
+      await ui.click(screen.getByRole("button", { name: "Next" }));
+      expect(rows()).toHaveLength(3);
+      expect(screen.getByText("Showing 21–23 of 23")).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+
+      await ui.click(screen.getByRole("button", { name: "Previous" }));
+      expect(screen.getByText("Showing 11–20 of 23")).toBeTruthy();
+    }, 20_000);
+
+    it("starts again at page 1 when the search changes, and hides the pager for one page", async () => {
+      const ui = userEvent.setup();
+      renderMany();
+
+      await ui.click(screen.getByRole("button", { name: "Next" }));
+      await ui.type(screen.getByLabelText("Search name, username or email"), "Person0");
+
+      expect(rows()).toHaveLength(9);
+      expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
+    });
+
+    it("shows no pager when every User fits on one page", () => {
+      renderDirectory();
+      expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
+    });
+  });
+
   it("summarises the Users and lists each with their Role and status", () => {
     renderDirectory();
 
