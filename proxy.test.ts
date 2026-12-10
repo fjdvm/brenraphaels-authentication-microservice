@@ -55,6 +55,8 @@ describe("proxy matcher", () => {
   it("lets the recipient directory authenticate System credentials without a browser session", () => {
     expect(runsProxyFor("/api/integrations/payment-details")).toBe(false);
     expect(runsProxyFor("/api/integrations/payment-details/extra")).toBe(true);
+    expect(runsProxyFor("/api/integrations/staff-email")).toBe(false);
+    expect(runsProxyFor("/api/integrations/staff-email/extra")).toBe(true);
     expect(runsProxyFor("/api/integrations/recipients")).toBe(false);
     expect(runsProxyFor("/api/integrations/recipients-extra")).toBe(true);
     expect(runsProxyFor("/api/integrations/recipients/extra")).toBe(true);
