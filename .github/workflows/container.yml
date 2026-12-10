@@ -227,8 +227,8 @@ jobs:
     env:
       RESOURCE_GROUP: rg-brenraphaels
       CONTAINER_APP: portal
-      PORTAL_PUBLIC_URL: https://portal.buildwrite.me
-      PORTAL_CUSTOM_DOMAIN: portal.buildwrite.me
+      PORTAL_PUBLIC_URL: https://portal.brenraphaels.tech
+      PORTAL_CUSTOM_DOMAIN: portal.brenraphaels.tech
     steps:
       - uses: actions/checkout@v4
       - uses: azure/login@v2
@@ -256,6 +256,11 @@ jobs:
             echo "::error::No succeeded managed certificate for $PORTAL_CUSTOM_DOMAIN in cae-brenraphaels"
             exit 1
           fi
+          # Carry over every domain already bound (e.g. the previous public domain) so the
+          # deploy never unbinds it; the script adds PORTAL_CUSTOM_DOMAIN with its certificate.
+          export EXISTING_CUSTOM_DOMAINS
+          EXISTING_CUSTOM_DOMAINS=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+            --query "properties.configuration.ingress.customDomains || \`[]\`" -o json)
           export REVISION_SUFFIX="gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           manifest="$RUNNER_TEMP/portal-deploy.json"
           trap 'rm -f "$manifest"' EXIT

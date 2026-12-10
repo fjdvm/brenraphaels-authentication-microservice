@@ -23,7 +23,7 @@ jobs:
     env:
       RESOURCE_GROUP: rg-brenraphaels
       CONTAINER_APP: portal
-      PORTAL_CUSTOM_DOMAIN: portal.buildwrite.me
+      PORTAL_CUSTOM_DOMAIN: portal.brenraphaels.tech
       AZURE_CORE_ONLY_SHOW_ERRORS: 'true'
     steps:
       - uses: actions/checkout@v4
