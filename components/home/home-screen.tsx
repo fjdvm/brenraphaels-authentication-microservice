@@ -5,7 +5,7 @@ import { BrandLockup } from "@/components/brand/brand-lockup";
 import { BrandPhotoSlides, brandPhotoOverlayClass } from "@/components/brand/brand-photo-slides";
 import { Button } from "@/components/ui/button";
 
-export const CAREERS_URL = "https://shop.buildwrite.me/careers";
+export const CAREERS_URL = "https://brenraphaels.tech/careers";
 
 /** The public landing page: one screen, never scrolls, over the crossfading team photos. */
 export function HomeScreen() {
