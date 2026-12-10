@@ -47,7 +47,7 @@ describe("credentials mailer", () => {
       "https://portal.example.com/login",
     );
 
-    expect(html).toContain('src="https://shop.buildwrite.me/images/email/logo.png"');
+    expect(html).toContain('src="https://brenraphaels.tech/images/email/logo.png"');
     expect(html).toContain("background:#4A2373");
     expect(html).toContain("Your sign-in details");
     expect(html).toContain("All rights reserved.");

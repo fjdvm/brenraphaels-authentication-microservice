@@ -22,7 +22,7 @@ export const EMAIL_TOKENS = {
 const t = EMAIL_TOKENS;
 
 /** The live storefront, used when `EMAIL_ASSETS_URL` is not set. */
-const DEFAULT_SITE_URL = "https://shop.buildwrite.me";
+const DEFAULT_SITE_URL = "https://brenraphaels.tech";
 
 export const DEFAULT_HELP_TEXT = "Questions about this? Just reply to this email or reach us through the Help Center — we're happy to help.";
 
