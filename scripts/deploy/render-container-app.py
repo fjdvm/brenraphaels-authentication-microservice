@@ -23,6 +23,16 @@ custom_domain = os.environ.get('PORTAL_CUSTOM_DOMAIN', '')
 certificate_id = os.environ.get('PORTAL_CERTIFICATE_ID', '')
 if not custom_domain or not certificate_id:
     sys.exit('Missing PORTAL_CUSTOM_DOMAIN or PORTAL_CERTIFICATE_ID: refusing to deploy without the custom domain binding')
+# Every other domain already bound to the app (the previous public domain during a
+# cutover) is carried over unchanged, so a deploy never unbinds it.
+try:
+    existing_domains = json.loads(os.environ.get('EXISTING_CUSTOM_DOMAINS') or '[]')
+except json.JSONDecodeError:
+    existing_domains = None
+if not isinstance(existing_domains, list):
+    sys.exit('EXISTING_CUSTOM_DOMAINS must be a JSON list of the domains bound to the app')
+custom_domains = [d for d in existing_domains if d.get('name') != custom_domain]
+custom_domains.append({'name': custom_domain, 'bindingType': 'SniEnabled', 'certificateId': certificate_id})
 
 def secret_name(key):
     return key.lower().replace('_', '-')
@@ -39,8 +49,7 @@ manifest = {
                             'passwordSecretRef': 'ghcr-pull-token'}],
             'ingress': {'external': True, 'targetPort': 3000, 'transport': 'auto',
                         'allowInsecure': False,
-                        'customDomains': [{'name': custom_domain, 'bindingType': 'SniEnabled',
-                                           'certificateId': certificate_id}],
+                        'customDomains': custom_domains,
                         'traffic': [{'latestRevision': True, 'weight': 100}]},
         },
         'template': {

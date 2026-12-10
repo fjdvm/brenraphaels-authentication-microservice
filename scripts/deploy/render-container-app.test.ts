@@ -58,6 +58,32 @@ describe("render-container-app.py", () => {
     ]);
   });
 
+  it("carries over the other domains already bound, so a deploy never unbinds them", () => {
+    const oldDomain = { name: "portal.buildwrite.me", bindingType: "SniEnabled", certificateId: "/cert/old" };
+    const result = render({
+      PORTAL_CUSTOM_DOMAIN: "portal.brenraphaels.tech",
+      EXISTING_CUSTOM_DOMAINS: JSON.stringify([
+        oldDomain,
+        { name: "portal.brenraphaels.tech", bindingType: "SniEnabled", certificateId: "/cert/stale" },
+      ]),
+    });
+
+    expect(result.status).toBe(0);
+    const manifest = JSON.parse(readFileSync(output, "utf8"));
+    expect(manifest.properties.configuration.ingress.customDomains).toEqual([
+      oldDomain,
+      { name: "portal.brenraphaels.tech", bindingType: "SniEnabled", certificateId },
+    ]);
+  });
+
+  it("refuses to render when the bound domains are not a JSON list", () => {
+    const result = render({ EXISTING_CUSTOM_DOMAINS: "{}" });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("EXISTING_CUSTOM_DOMAINS");
+    expect(existsSync(output)).toBe(false);
+  });
+
   it.each([undefined, ""])(
     "refuses to render without a certificate id (%j) instead of dropping the binding",
     (value) => {
