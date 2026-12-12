@@ -66,15 +66,16 @@ describe("Edit user access form", () => {
     expect(group("POS").getByText("1 of 2")).toBeTruthy();
   });
 
-  it("returns to User management when cancelled or closed", async () => {
+  it("returns to User management when cancelled or closed with Escape, and has no corner X", async () => {
     const person = userEvent.setup();
     renderForm();
 
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     await person.click(screen.getByRole("button", { name: "Cancel" }));
     expect(push).toHaveBeenLastCalledWith("/admin/users", { scroll: false });
 
     push.mockReset();
-    await person.click(screen.getByRole("button", { name: "Close" }));
+    await person.keyboard("{Escape}");
     expect(push).toHaveBeenLastCalledWith("/admin/users", { scroll: false });
   });
 
@@ -84,7 +85,8 @@ describe("Edit user access form", () => {
     expect(screen.getByRole("status").textContent).toContain("restored");
     expect(screen.queryByRole("button", { name: /save access/i })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Back to users" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
   it("closes back to User management once the save succeeds", async () => {

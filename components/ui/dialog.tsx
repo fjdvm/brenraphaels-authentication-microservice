@@ -3,7 +3,6 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 
-import { FigmaIcon } from "@/components/ui/figma-icon";
 import { cn } from "@/lib/utils/cn";
 
 const Dialog = DialogPrimitive.Root;
@@ -46,10 +45,10 @@ type DialogHeaderProps = {
   tone?: keyof typeof HEADER_ICON_TONES;
 };
 
-/** Title, description, an optional round icon and the close X. */
+/** Title, description and an optional round icon. No corner X: every dialog closes through a button in its footer (or Esc). */
 function DialogHeader({ title, description, icon, tone = "identity" }: DialogHeaderProps) {
   return (
-    <div className="flex shrink-0 items-start gap-3 pt-5 pr-4.5 pb-4 pl-6">
+    <div className="flex shrink-0 items-start gap-3 pt-5 pr-6 pb-4 pl-6">
       {icon ? (
         <span
           className={cn(
@@ -64,12 +63,6 @@ function DialogHeader({ title, description, icon, tone = "identity" }: DialogHea
         <DialogPrimitive.Title className="text-lg font-semibold text-foreground">{title}</DialogPrimitive.Title>
         <DialogPrimitive.Description className="text-[13px] text-on-surface-variant">{description}</DialogPrimitive.Description>
       </div>
-      <DialogPrimitive.Close
-        aria-label="Close"
-        className="rounded-md p-1 text-on-surface-variant outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <FigmaIcon name="x" />
-      </DialogPrimitive.Close>
     </div>
   );
 }
