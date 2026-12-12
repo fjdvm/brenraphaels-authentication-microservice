@@ -39,9 +39,9 @@ describe("SIDEBAR_SECTIONS", () => {
       })),
     ).toEqual([
       { label: undefined, hrefs: ["/admin/access"] },
-      { label: "MANAGEMENT", hrefs: ["/admin/users", "/admin/account-requests"] },
-      { label: "AUDIT", hrefs: ["/admin/system-logs", "/my-logs"] },
-      { label: "SETTINGS", hrefs: ["/settings/log-retention"] },
+      { label: "Management", hrefs: ["/admin/users", "/admin/account-requests"] },
+      { label: "Audit", hrefs: ["/admin/system-logs", "/my-logs"] },
+      { label: "Settings", hrefs: ["/settings/log-retention"] },
     ]);
   });
 });

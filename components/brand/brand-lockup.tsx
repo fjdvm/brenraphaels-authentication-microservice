@@ -41,11 +41,14 @@ export function BrandTile({
 export function BrandLockup({
   tone = "Light",
   subtitle = "Enterprise Suite",
+  short = false,
   className,
 }: {
   tone?: "Light" | "Dark";
   /** The line under "Bren Raphael's": the suite by default, or a System's full name. */
   subtitle?: string;
+  /** The purple sidebar's sentence-case subtitle (owner's design, 2026-12-12) instead of the small uppercase one. */
+  short?: boolean;
   className?: string;
 }) {
   const dark = tone === "Dark";
@@ -65,8 +68,14 @@ export function BrandLockup({
         </p>
         <p
           className={cn(
-            "text-[9px] uppercase leading-[12px] tracking-[1.1px]",
-            dark ? "text-brand-lockup-subtitle-dark" : "text-brand-lockup-subtitle",
+            short
+              ? "truncate text-[13px] font-normal leading-tight"
+              : "text-[9px] uppercase leading-[12px] tracking-[1.1px]",
+            dark
+              ? short
+                ? "text-[#e5d8f3]"
+                : "text-brand-lockup-subtitle-dark"
+              : "text-brand-lockup-subtitle",
           )}
         >
           {subtitle}

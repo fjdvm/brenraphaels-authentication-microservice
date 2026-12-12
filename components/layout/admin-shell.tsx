@@ -41,11 +41,11 @@ function AdministrativeNavigation({ user, newAccountRequests = 0 }: { user: Shel
 
   return (
     <>
-      <SidebarContent className="px-5 py-6">
+      <SidebarContent className="px-3 py-4">
         {SIDEBAR_SECTIONS.map(({ label: sectionLabel, destinations }, index) => (
           <SidebarGroup className="p-0" key={sectionLabel ?? index}>
             {sectionLabel ? (
-              <SidebarGroupLabel className="mt-1.5 mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-nav-section">
+              <SidebarGroupLabel className="mt-3 mb-1 h-auto px-2.5 text-[13px] font-medium text-[#cdb8e6]/80">
                 {sectionLabel}
               </SidebarGroupLabel>
             ) : null}
@@ -54,7 +54,7 @@ function AdministrativeNavigation({ user, newAccountRequests = 0 }: { user: Shel
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
                     asChild
-                    className="h-auto gap-2 rounded-lg px-2.5 py-[10px] text-[15px] leading-[normal] font-normal text-nav-foreground data-[active=true]:font-semibold data-[active=true]:text-foreground [&>svg]:size-4"
+                    className="h-auto gap-3 rounded-xl px-3 py-[10px] text-[15px] leading-[normal] font-medium text-white hover:bg-white/10 hover:text-white data-[active=true]:bg-white data-[active=true]:font-semibold data-[active=true]:text-[#2a0f3f] data-[active=true]:shadow-sm data-[active=true]:hover:bg-white data-[active=true]:hover:text-[#2a0f3f] [&>svg]:size-[18px]"
                     isActive={pathname === href}
                     onClick={() => setOpenMobile(false)}
                     tooltip={label}
@@ -78,9 +78,11 @@ function AdministrativeNavigation({ user, newAccountRequests = 0 }: { user: Shel
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter className="gap-2.5 border-t border-border px-3 pt-3.5 pb-4">
-        <UserCard user={user} />
-        <LogoutButton description="You will be signed out of the portal and every system you opened." layout="sidebar" />
+      <SidebarFooter className="p-3">
+        <UserCard
+          user={user}
+          action={<LogoutButton description="You will be signed out of the portal and every system you opened." layout="sidebar" />}
+        />
       </SidebarFooter>
     </>
   );
@@ -90,10 +92,13 @@ export function AdminShell({ children, user, newAccountRequests }: AdminShellPro
   return (
     <SidebarProvider style={SIDEBAR_STYLE}>
       <Sidebar collapsible="offcanvas">
-        <SidebarHeader className="border-b border-border py-[18px] pl-3.5 pr-2.5">
-          <BrandLockup />
-        </SidebarHeader>
-        <AdministrativeNavigation newAccountRequests={newAccountRequests} user={user} />
+        {/* The purple sidebar (owner's design, 2026-12-12); it fills the sidebar on desktop and in the phone drawer. */}
+        <div className="sidebar-purple flex h-full w-full flex-col">
+          <SidebarHeader className="h-24 justify-center border-b border-sidebar-border py-0 pl-3.5 pr-2.5">
+            <BrandLockup className="p-1" short subtitle="Enterprise Portal" tone="Dark" />
+          </SidebarHeader>
+          <AdministrativeNavigation newAccountRequests={newAccountRequests} user={user} />
+        </div>
       </Sidebar>
 
       <div className="flex min-h-svh min-w-0 flex-1 flex-col bg-surface">

@@ -25,9 +25,9 @@ function LogoutSubmitButton() {
   );
 }
 
-// Figma "btn/Log out": full width at the foot of the sidebar, inline in the Staff header.
+// The sidebar's is a square icon button on the purple profile card (owner's design, 2026-12-12); the Staff header's is inline text.
 const LOGOUT_LAYOUTS = {
-  sidebar: "w-full py-2.5",
+  sidebar: "size-10 shrink-0 rounded-xl border-white/25 bg-transparent p-0 text-white hover:bg-white/10 hover:text-white",
   header: "px-2.5 py-1.5 text-[13px]",
 } as const;
 
@@ -45,14 +45,15 @@ export function LogoutButton({ layout, description }: LogoutButtonProps) {
     // Signing out in flight keeps the dialog open until the redirect.
     <Dialog onOpenChange={(open) => isLoggingOut || setIsLogoutDialogOpen(open)} open={isLogoutDialogOpen}>
       <Button
+        aria-label={layout === "sidebar" ? "Log out" : undefined}
         className={cn("h-auto rounded-lg leading-[normal] text-foreground", LOGOUT_LAYOUTS[layout])}
         onClick={() => setIsLogoutDialogOpen(true)}
+        title={layout === "sidebar" ? "Log out" : undefined}
         type="button"
         variant="outline"
       >
         {/* Figma "btn/Log out" in the Member top bar is text only. */}
-        {layout === "sidebar" ? <LogOut aria-hidden="true" /> : null}
-        Log out
+        {layout === "sidebar" ? <LogOut aria-hidden="true" className="size-[18px]" /> : "Log out"}
       </Button>
 
       <DialogContent className="max-w-110">

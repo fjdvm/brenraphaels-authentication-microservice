@@ -63,12 +63,12 @@ describe("Administrator navigation journeys", () => {
     expect(document.querySelector('[data-slot="sidebar"][data-state="collapsed"]')).toBeTruthy();
   });
 
-  it("groups the sidebar as MANAGEMENT and AUDIT, with the badge on Account requests", () => {
+  it("groups the sidebar as Management and Audit, with the badge on Account requests", () => {
     setViewport(false);
     render(<AdminShell newAccountRequests={3} user={administrator}><div>Page content</div></AdminShell>);
 
     const text = document.querySelector('[data-slot="sidebar-content"]')!.textContent!;
-    const order = ["Access", "MANAGEMENT", "User Management", "Account Requests", "AUDIT", "System Logs", "Activity Log"];
+    const order = ["Access", "Management", "User Management", "Account Requests", "Audit", "System Logs", "Activity Log"];
     expect(order.map((label) => text.indexOf(label))).toEqual([...order.map((label) => text.indexOf(label))].sort((a, b) => a - b));
     expect(order.every((label) => text.includes(label))).toBe(true);
     expect(screen.getByLabelText("3 new")).toBeTruthy();
@@ -83,7 +83,8 @@ describe("Administrator navigation journeys", () => {
     expect(card.textContent).toContain("JN");
     expect(card.textContent).toContain("Jude Nitram");
     expect(card.textContent).toContain("2026-ADMIN-001");
-    expect(card.textContent).toContain("jude@example.com");
+    expect(card.textContent).not.toContain("jude@example.com");
+    expect(screen.getByText("Jude Nitram").getAttribute("title")).toBe("jude@example.com");
     expect(card.textContent).toContain("Admin");
   });
 

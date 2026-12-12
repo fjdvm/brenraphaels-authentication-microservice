@@ -50,9 +50,9 @@ const byHref = (href: string) => ADMIN_NAVIGATION.find((destination) => destinat
 /** The sidebar, in order: Access, then MANAGEMENT, AUDIT and SETTINGS (Figma "Portal sidebar", plus SETTINGS). */
 export const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
   { destinations: [byHref("/admin/access")] },
-  { label: "MANAGEMENT", destinations: [byHref("/admin/users"), byHref(ACCOUNT_REQUESTS_HREF)] },
-  { label: "AUDIT", destinations: [byHref("/admin/system-logs"), MY_LOGS_DESTINATION] },
-  { label: "SETTINGS", destinations: [LOG_RETENTION_DESTINATION] },
+  { label: "Management", destinations: [byHref("/admin/users"), byHref(ACCOUNT_REQUESTS_HREF)] },
+  { label: "Audit", destinations: [byHref("/admin/system-logs"), MY_LOGS_DESTINATION] },
+  { label: "Settings", destinations: [LOG_RETENTION_DESTINATION] },
 ];
 
 /** Every sidebar destination, flattened in display order. */
