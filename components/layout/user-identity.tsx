@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils/cn";
 import { uiLabel } from "@/lib/utils/ui-label";
 
@@ -44,26 +46,28 @@ export function UserAvatar({
   );
 }
 
-/** Figma "Portal sidebar" profile card: who is signed in, and their Role. */
-export function UserCard({ user }: { user: ShellUser }) {
+/**
+ * The purple sidebar's profile card (owner's design, 2026-12-12): initials, name, "Role · username",
+ * the email on hover, and the `action` (Log out) on the right.
+ */
+export function UserCard({ user, action }: { user: ShellUser; action?: ReactNode }) {
   return (
-    <section
-      aria-label="Signed in as"
-      className="flex w-full items-center gap-2.5 rounded-xl border border-identity-border bg-surface py-3.5 pl-3 pr-2.5"
-    >
-      <UserAvatar size="lg" user={user} />
+    <section aria-label="Signed in as" className="flex w-full items-center gap-3 rounded-2xl bg-white/10 p-3">
+      <span
+        aria-hidden="true"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#cdb8e6] text-sm font-semibold leading-[normal] text-[#2a0f3f]"
+      >
+        {initialsOf(user)}
+      </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <p className="w-full truncate text-[15px] font-bold leading-[normal] text-foreground">
+        <p className="w-full truncate text-[15px] font-semibold leading-tight text-white" title={user.email}>
           {user.firstName} {user.lastName}
         </p>
-        <p className="w-full truncate text-xs leading-[normal] text-on-surface-variant">{user.username}</p>
-        <p className="w-full truncate text-xs leading-[normal] text-on-surface-variant">{user.email}</p>
-        <p className="pt-1">
-          <span className="block rounded-full bg-identity-badge px-2 py-0.5 text-[11px] font-semibold leading-[normal] text-identity">
-            {uiLabel(user.roleName)}
-          </span>
+        <p className="w-full truncate text-xs leading-tight text-[#e5d8f3]">
+          <span>{uiLabel(user.roleName)}</span> · <span>{user.username}</span>
         </p>
       </div>
+      {action}
     </section>
   );
 }

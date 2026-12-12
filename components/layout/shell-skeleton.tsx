@@ -4,11 +4,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function ShellSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading portal" className="flex min-h-svh flex-1" role="status">
-      <aside className="hidden w-[18.5rem] shrink-0 flex-col gap-3 border-r border-border p-5 md:flex">
-        <Skeleton className="mb-3 h-10 w-44" />
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
+      <aside className="sidebar-purple hidden w-[18.5rem] shrink-0 flex-col gap-3 p-5 md:flex">
+        <Skeleton className="mb-3 h-10 w-44 bg-white/15" />
+        <Skeleton className="h-9 w-full bg-white/15" />
+        <Skeleton className="h-9 w-full bg-white/15" />
+        <Skeleton className="h-9 w-full bg-white/15" />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <div className="flex h-16 shrink-0 items-center border-b border-border px-6">
