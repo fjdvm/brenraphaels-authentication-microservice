@@ -379,14 +379,13 @@ function RequestDetail({ canWrite, request, systems, now, busy, resend, decline 
           ) : null}
         </section>
       </DialogBody>
-      {canWrite ? (
-        <DialogFooter>
-          {["new", "seen"].includes(request.status) ? <Button onClick={() => setDeclining(true)} size="cta" type="button" variant="row-danger">Decline…</Button> : null}
-          {["new", "seen"].includes(request.status) ? (
-            <Button asChild size="cta" variant="identity"><Link href={`/admin/users/new?request=${encodeURIComponent(request.id)}`}>Create account <FigmaIcon name="arrow-right" /></Link></Button>
-          ) : request.status === "created" ? <Button disabled={busy} onClick={resend} size="cta" type="button" variant="identity">{busy ? "Sending…" : "Resend login details"}</Button> : null}
-        </DialogFooter>
-      ) : null}
+      <DialogFooter>
+        <DialogClose asChild><Button size="cta" type="button" variant="outline">Close</Button></DialogClose>
+        {canWrite && ["new", "seen"].includes(request.status) ? <Button onClick={() => setDeclining(true)} size="cta" type="button" variant="row-danger">Decline…</Button> : null}
+        {!canWrite ? null : ["new", "seen"].includes(request.status) ? (
+          <Button asChild size="cta" variant="identity"><Link href={`/admin/users/new?request=${encodeURIComponent(request.id)}`}>Create account <FigmaIcon name="arrow-right" /></Link></Button>
+        ) : request.status === "created" ? <Button disabled={busy} onClick={resend} size="cta" type="button" variant="identity">{busy ? "Sending…" : "Resend login details"}</Button> : null}
+      </DialogFooter>
       <Dialog onOpenChange={setDeclining} open={declining}>
         <DeclineDialog onDecline={decline} requester={request.requesterName} />
       </Dialog>

@@ -47,15 +47,12 @@ describe("LogoutButton", () => {
     expect(screen.queryByRole("dialog", { name: "Log out?" })).toBeNull();
   });
 
-  it("closes from its close button and from Escape without logging out", async () => {
+  it("has no corner X and closes from Escape without logging out", async () => {
     const user = userEvent.setup();
     render(<LogoutButton description={description} layout="header" />);
 
     await user.click(screen.getByRole("button", { name: "Log out" }));
-    await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog", { name: "Log out?" })).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Log out" }));
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Log out?" })).toBeNull();
   });
