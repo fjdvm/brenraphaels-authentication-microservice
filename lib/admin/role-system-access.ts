@@ -23,10 +23,16 @@ export function isSystemAllowed(roleName: string | null | undefined, systemName:
   return ROLE_SYSTEMS[roleName].includes(systemName);
 }
 
-/** A Module is allowed when its System is, and CREOMS Management only for Manager-level Roles. */
+/**
+ * CREOMS Modules only Manager-level Roles may hold: Management, and Returns (shown in CREOMS as Refund requests;
+ * owner's decision, 2026-12-13). Only these screens apply it; CREOMS also hides Refund requests from Staff.
+ */
+const MANAGER_ONLY_CRMS_MODULES: readonly string[] = [MANAGEMENT_MODULE, "Returns"];
+
+/** A Module is allowed when its System is, and CREOMS Management and Returns only for Manager-level Roles. */
 export function isModuleAllowed(roleName: string | null | undefined, systemName: string, moduleName: string): boolean {
   if (!isSystemAllowed(roleName, systemName)) return false;
-  if (roleName && systemName === "CRMS" && moduleName === MANAGEMENT_MODULE) return !managementRefused(roleName, true);
+  if (roleName && systemName === "CRMS" && MANAGER_ONLY_CRMS_MODULES.includes(moduleName)) return !managementRefused(roleName, true);
   return true;
 }
 
