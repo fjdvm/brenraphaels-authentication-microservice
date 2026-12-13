@@ -33,6 +33,11 @@ describe("Role-limited System access", () => {
     expect(isModuleAllowed("Admin", "CRMS", "Management")).toBe(true);
   });
 
+  it("offers CREOMS Returns (Refund requests) only to Manager-level Roles (owner's decision, 2026-12-13)", () => {
+    expect(isModuleAllowed("Staff/Employee", "CRMS", "Returns")).toBe(false);
+    for (const role of ["CRMS Manager", "CREOMS Manager", "General Manager", "CEO", "VP", "Admin"]) expect(isModuleAllowed(role, "CRMS", "Returns")).toBe(true);
+  });
+
   it("drops the Modules a Role may not hold", () => {
     const systems = [
       { id: "s-crms", name: "CRMS", modules: [{ id: "c-orders", name: "Orders" }, { id: "c-mgmt", name: "Management" }] },
