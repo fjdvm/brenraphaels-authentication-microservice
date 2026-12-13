@@ -188,7 +188,7 @@ function NotificationPanel({
                   <Bell className="size-3.5 text-on-surface-variant" />
                 </span>
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="block break-words text-sm font-semibold text-foreground">
+                  <span className={cn("block break-words text-sm text-foreground", notification.read ? "font-normal" : "font-semibold")}>
                     {notification.sendingApp === "CREOMS" ? <span className="mr-2 rounded bg-accent px-1 text-xs">CREOMS</span> : null}{" "}
                     {notification.title}
                   </span>
