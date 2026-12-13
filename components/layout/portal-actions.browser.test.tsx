@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -55,6 +55,18 @@ describe("LogoutButton", () => {
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Log out?" })).toBeNull();
+  });
+
+  it("stays open when the area outside it is clicked", async () => {
+    const user = userEvent.setup();
+    render(<LogoutButton description={description} layout="header" />);
+
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+
+    expect(screen.getByRole("dialog", { name: "Log out?" })).toBeTruthy();
+    expect(logoutAction).not.toHaveBeenCalled();
   });
 
   it("stays open while signing out", async () => {

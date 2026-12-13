@@ -8,8 +8,11 @@ import { cn } from "@/lib/utils/cn";
 const Dialog = DialogPrimitive.Root;
 const DialogClose = DialogPrimitive.Close;
 
-/** Figma "Portal UI/UX" dialog: a white card over the purple-black scrim, closed by its X. */
-function DialogContent({ className, children, onOpenAutoFocus, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
+/**
+ * Figma "Portal UI/UX" dialog: a white card over the purple-black scrim. It has no corner X and
+ * ignores clicks on the scrim: it closes only through a footer button (Cancel, Close, Done) or Esc.
+ */
+function DialogContent({ className, children, onOpenAutoFocus, onInteractOutside, ...props }: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim" />
@@ -24,6 +27,11 @@ function DialogContent({ className, children, onOpenAutoFocus, ...props }: Compo
           if (event.defaultPrevented) return;
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
+        }}
+        // A click outside the card never dismisses it; the footer's Cancel does.
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event);
+          event.preventDefault();
         }}
         {...props}
       >

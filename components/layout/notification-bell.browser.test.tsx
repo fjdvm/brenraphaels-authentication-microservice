@@ -162,6 +162,21 @@ describe("NotificationBell", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/notifications/read-all", expect.objectContaining({ method: "POST" }));
     expect(screen.getByRole("button", { name: "Notifications" }).textContent).toBe("");
     expect(screen.queryByText("Unread")).toBeNull();
+    for (const title of [newest.title, older.title]) {
+      expect(screen.getByText(title).className).toContain("font-normal");
+      expect(screen.getByText(title).closest("button")?.className).not.toContain("bg-accent/60");
+    }
+  });
+
+  it("highlights an unread row and bolds its title", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await renderBell();
+
+    await user.click(screen.getByRole("button", { name: "Notifications, 1 unread" }));
+
+    expect(screen.getByText(newest.title).className).toContain("font-semibold");
+    expect(screen.getByText(newest.title).closest("button")?.className).toContain("bg-accent/60");
+    expect(screen.getByText(older.title).className).toContain("font-normal");
   });
 
   it("updates on a live notification without idle polling", async () => {
