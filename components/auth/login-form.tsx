@@ -23,6 +23,7 @@ import {
 import { PasswordInput } from "./password-input";
 import { useSystemReturn } from "./use-system-return";
 import { useReportLoading } from "@/hooks/use-loading-bar";
+import { formatCountdown, useRetryCountdown } from "./use-retry-countdown";
 
 const initialState: FormState = { error: null };
 
@@ -37,6 +38,7 @@ export function LoginForm({
   // Keep the loading bar up while the browser leaves for the System.
   const leaving = useSystemReturn(state.navigateTo);
   useReportLoading(isPending || leaving);
+  const waitSeconds = useRetryCountdown(state);
   const [username, setUsername] = useState("");
 
   return (
@@ -82,8 +84,16 @@ export function LoginForm({
             Forgot password?
           </Link>
         </div>
-        {state.error && !isPending ? <FormAlert tone="error">{state.error}</FormAlert> : null}
-        <SubmitButton label="Log in" pendingLabel="Logging in…" />
+        {state.error && !isPending && !(state.retryAfterSeconds && waitSeconds === 0) ? (
+          <FormAlert tone="error">
+            {waitSeconds > 0 ? `Too many attempts. Try again in ${formatCountdown(waitSeconds)}.` : state.error}
+          </FormAlert>
+        ) : null}
+        <SubmitButton
+          disabled={waitSeconds > 0}
+          label={waitSeconds > 0 ? `Try again in ${formatCountdown(waitSeconds)}` : "Log in"}
+          pendingLabel="Logging in…"
+        />
       </div>
     </form>
   );

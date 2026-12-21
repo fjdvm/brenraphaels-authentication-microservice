@@ -237,7 +237,7 @@ describe("loginAction", () => {
 describe("loginAction attempt limit", () => {
   const user = { id: "alice-id", email: "alice@example.com", isDeleted: false, mustChangePassword: false };
   const wrong = () => loginAction({ error: null }, validForm("2026-alice-001", "wr0ng-pw"));
-  const limited = { error: "Too many attempts. Try again in 15 minutes." };
+  const limited = { error: "Too many attempts. Try again in 15 minutes.", retryAfterSeconds: 900 };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -275,7 +275,7 @@ describe("loginAction attempt limit", () => {
   it("does not count a refused attempt, and the right password works once the window ends", async () => {
     for (let i = 0; i < 5; i += 1) await wrong();
     advance(899);
-    expect(await wrong()).toEqual({ error: "Too many attempts. Try again in 1 minute." });
+    expect(await wrong()).toEqual({ error: "Too many attempts. Try again in 1 minute.", retryAfterSeconds: 1 });
     advance(1);
 
     mocks.signInEmail.mockResolvedValue({ error: null });
@@ -458,20 +458,19 @@ describe("forgotPasswordAction", () => {
   });
 
   it("requests a reset only for an active User and signs the return Email", async () => {
-    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false });
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false, cutOffAt: null });
 
     await expect(
       forgotPasswordAction({ error: null }, formFor("PERSON@EXAMPLE.TEST")),
     ).resolves.toEqual({
       error: null,
-      message:
-        "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
+      message: "A reset link is on its way to person@example.test. It expires in 15 minutes.",
     });
 
     const expected = resetLinkParams("person@example.test");
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { email: "person@example.test" },
-      select: { id: true, isDeleted: true },
+      select: { id: true, isDeleted: true, cutOffAt: true },
     });
     expect(mocks.record).toHaveBeenCalledWith({
       action: "auth.password_reset_request",
@@ -484,30 +483,53 @@ describe("forgotPasswordAction", () => {
     });
   });
 
-  it.each([null, { isDeleted: true }])(
-    "returns the same confirmation without requesting a link for an unknown or Deleted Email",
-    async (user) => {
-      mocks.findUnique.mockResolvedValue(user);
+  it.each([
+    [null, "No User for that Email"],
+    [{ id: "gone-id", isDeleted: true, cutOffAt: null }, "Deleted User"],
+  ])("says no account uses the Email, and sends nothing, for an unknown or Deleted Email (%#)", async (user, detail) => {
+    mocks.findUnique.mockResolvedValue(user);
 
-      await expect(
-        forgotPasswordAction({ error: null }, formFor("person@example.test")),
-      ).resolves.toEqual({
-        error: null,
-        message:
-          "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
-      });
+    await expect(forgotPasswordAction({ error: null }, formFor("person@example.test"))).resolves.toEqual({
+      error: "No account uses this email. Check it or contact your administrator.",
+    });
 
-      expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
-      expect(mocks.record).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "auth.password_reset_request", outcome: "FAILURE" }),
-      );
-    },
-  );
-  it("keeps the confirmation identical when the email provider is unavailable", async () => {
-    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false });
-    mocks.requestPasswordReset.mockRejectedValue(new Error("provider unavailable"));
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "auth.password_reset_request", outcome: "FAILURE", detail }),
+    );
+  });
+
+  it("says the account is not active, and sends nothing, for a Disabled User", async () => {
+    mocks.findUnique.mockResolvedValue({ id: "off-id", isDeleted: false, cutOffAt: new Date(Date.now() - 60_000) });
+
+    await expect(forgotPasswordAction({ error: null }, formFor("person@example.test"))).resolves.toEqual({
+      error: "This account is not active. Contact your administrator.",
+    });
+
+    expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+    expect(mocks.record).toHaveBeenCalledWith({
+      action: "auth.password_reset_request",
+      outcome: "FAILURE",
+      targetUserId: "off-id",
+      detail: "Disabled User",
+    });
+  });
+
+  it("still sends a link before a cut-off that lies in the future", async () => {
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false, cutOffAt: new Date(Date.now() + 86_400_000) });
     await expect(forgotPasswordAction({ error: null }, formFor("person@example.test")))
-      .resolves.toMatchObject({ error: null, message: expect.stringContaining("If a User exists") });
+      .resolves.toMatchObject({ error: null });
+    expect(mocks.requestPasswordReset).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["rejects", () => mocks.requestPasswordReset.mockRejectedValue(new Error("provider unavailable"))],
+    ["errors", () => mocks.requestPasswordReset.mockResolvedValue({ error: { message: "down" } })],
+  ])("says the link could not be sent when the email provider %s", async (_name, arrange) => {
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false, cutOffAt: null });
+    arrange();
+    await expect(forgotPasswordAction({ error: null }, formFor("person@example.test")))
+      .resolves.toEqual({ error: "We couldn't send the reset link. Try again." });
     expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({
       action: "auth.password_reset_request", outcome: "FAILURE",
     }));
@@ -649,28 +671,28 @@ describe("password reset attempt limit", () => {
     form.set("confirmation", "New-passw0rd");
     return form;
   };
-  const sent = { error: null, message: "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes." };
+  const sent = (email: string) => ({ error: null, message: `A reset link is on its way to ${email}. It expires in 15 minutes.` });
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_APP_URL = "https://portal.example.test";
     process.env.NEON_AUTH_COOKIE_SECRET = "a-test-secret-that-is-at-least-thirty-two-characters";
     mocks.requestPasswordReset.mockResolvedValue({ error: null });
-    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false });
+    mocks.findUnique.mockResolvedValue({ id: "person-id", isDeleted: false, cutOffAt: null });
     mocks.resetPassword.mockResolvedValue({ error: { message: "invalid" } });
     mocks.queryRaw.mockResolvedValue([]);
   });
 
   it("refuses the sixth reset request from one address in an hour", async () => {
-    for (let i = 0; i < 5; i += 1) expect(await forgotPasswordAction({ error: null }, forgotForm(`p${i}@example.test`))).toEqual(sent);
+    for (let i = 0; i < 5; i += 1) expect(await forgotPasswordAction({ error: null }, forgotForm(`p${i}@example.test`))).toEqual(sent(`p${i}@example.test`));
     mocks.requestPasswordReset.mockClear();
 
-    expect(await forgotPasswordAction({ error: null }, forgotForm("p9@example.test"))).toEqual({ error: "Too many attempts. Try again in 60 minutes." });
+    expect(await forgotPasswordAction({ error: null }, forgotForm("p9@example.test"))).toEqual({ error: "Too many attempts. Try again in 60 minutes.", retryAfterSeconds: 3600 });
     expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
     expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
   });
 
-  it("silently sends no fourth email for one Email in an hour, with the usual reply", async () => {
+  it("refuses a fourth request for one Email in an hour, with the wait", async () => {
     for (let i = 0; i < 3; i += 1) {
       mocks.address.mockResolvedValue(`198.51.100.${i}`);
       await forgotPasswordAction({ error: null }, forgotForm("person@example.test"));
@@ -678,14 +700,14 @@ describe("password reset attempt limit", () => {
     mocks.address.mockResolvedValue("198.51.100.200");
     mocks.requestPasswordReset.mockClear();
 
-    expect(await forgotPasswordAction({ error: null }, forgotForm("Person@Example.test"))).toEqual(sent);
+    expect(await forgotPasswordAction({ error: null }, forgotForm("Person@Example.test"))).toEqual({ error: "Too many attempts. Try again in 60 minutes.", retryAfterSeconds: 3600 });
     expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
     expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
   });
 
   it("does not count a reset request whose Email fails validation", async () => {
     for (let i = 0; i < 10; i += 1) await forgotPasswordAction({ error: null }, forgotForm("not-an-email"));
-    expect(await forgotPasswordAction({ error: null }, forgotForm("person@example.test"))).toEqual(sent);
+    expect(await forgotPasswordAction({ error: null }, forgotForm("person@example.test"))).toEqual(sent("person@example.test"));
   });
 
   it("refuses the 11th reset attempt from one address without checking the token", async () => {
@@ -694,7 +716,7 @@ describe("password reset attempt limit", () => {
     mocks.queryRaw.mockClear();
     mocks.resetPassword.mockClear();
 
-    expect(await resetPasswordAction({ error: null }, resetForm())).toEqual({ error: "Too many attempts. Try again in 15 minutes." });
+    expect(await resetPasswordAction({ error: null }, resetForm())).toEqual({ error: "Too many attempts. Try again in 15 minutes.", retryAfterSeconds: 900 });
     expect(mocks.queryRaw).not.toHaveBeenCalled();
     expect(mocks.resetPassword).not.toHaveBeenCalled();
     expect(mocks.record).toHaveBeenLastCalledWith({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });

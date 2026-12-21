@@ -117,7 +117,7 @@ describe("Reset link sent screen (Figma Portal · Reset link sent)", () => {
     expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
     expectBrandPanel(container);
     expect(container.textContent).toContain(
-      "If jude.nitram08@gmail.com belongs to a user, a reset link is on its way.",
+      "A reset link is on its way to jude.nitram08@gmail.com.",
     );
     expect(screen.getByRole("link", { name: /back to log in/i }).getAttribute("href")).toBe("/login");
   });
