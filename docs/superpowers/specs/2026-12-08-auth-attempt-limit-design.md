@@ -46,13 +46,17 @@ Claude proposed these numbers. The user approved the plan that contained them on
 | Sign-in | address + submitted Username (upper-cased, whether or not it exists) | 5 failures / 15 min | failures; a success clears it |
 | Sign-in | Username, any address | 50 failures / 1 h | **not blocked**; one `auth.login` FAILURE Audit Event "Many failed sign-ins for this Username" per window |
 | Forgot password | address | 5 requests / 1 h | every request |
-| Forgot password | Email | 3 requests / 1 h | every request; silent (normal reply, no email sent) |
+| Forgot password | Email | 3 requests / 1 h | every request; refused with the wait since 2026-12-21 (was silent) |
 | Reset password (token) | address | 10 attempts / 15 min | every attempt |
 
 ### Behaviour
 - **Counting and the decision happen before** the Prisma lookup and the Neon call.
 - **Message:** "Too many attempts. Try again in N minutes." It is the same whether or not the Username or Email exists.
 - **Audit:** each refused attempt records an Audit Event with `outcome: "FAILURE"` and detail "Too many attempts", on the flow's existing action (`auth.login`, `auth.password_reset_request`, `auth.password_reset`). It never carries a password or token.
+
+### Change, 2026-12-21 (owner's decision)
+- **Forgot password says when no account uses the Email.** An unknown or Deleted Email gets "No account uses this email. Check it or contact your administrator."; a Disabled User gets "This account is not active. Contact your administrator." Neither gets an email. A provider failure says "We couldn't send the reset link. Try again." The attempt limits above cap how many Emails one address can test (5 an hour).
+- **Every refusal shows the wait.** The per-Email limit is no longer silent. Each refusal returns `retryAfterSeconds`, and the Login and Forgot password forms disable their button with a live "Try again in m:ss" countdown until it ends.
 
 ### Close the bypass
 In `app/api/auth/[...path]/route.ts`, POST answers 404 for the sign-in, password-reset-request and reset-password paths. GET (session) and other POSTs are unchanged.

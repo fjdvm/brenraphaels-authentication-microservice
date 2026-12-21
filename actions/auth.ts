@@ -36,7 +36,14 @@ export type FormState = {
    * Next resolves it as an RSC navigation and shows "This page couldn't load".
    */
   navigateTo?: string;
+  /** Set when an attempt limit refused: seconds until the form may be sent again. */
+  retryAfterSeconds?: number;
 };
+
+const tooManyAttempts = (retryAfterSeconds: number): FormState => ({
+  error: tooManyAttemptsMessage(retryAfterSeconds),
+  retryAfterSeconds,
+});
 
 const INVALID_CREDENTIALS: FormState = { error: "Invalid credentials" };
 
@@ -73,7 +80,7 @@ export async function loginAction(
   const { decision, counts } = await attemptLimiter.attempt([rules.address, rules.pair, rules.username]);
   if (!decision.allowed) {
     await recordAuditEvent({ action: "auth.login", outcome: "FAILURE", detail: "Too many attempts" });
-    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
+    return tooManyAttempts(decision.retryAfterSeconds);
   }
 
   const refuse = async (userId?: string): Promise<FormState> => {
@@ -240,60 +247,71 @@ export async function forgotPasswordAction(
   }
 
   const { email } = parsed.data;
-  const reply: FormState = {
-    error: null,
-    message:
-      "If a User exists for that Email, a reset link is on its way. It expires in 15 minutes.",
-  };
 
-  // Attempt limit (ticket #372). The per-Email limit is silent: the usual reply, no email.
+  // Attempt limit (ticket #372). Both limits are shown, with the wait (owner's decision, 2026-12-21).
+  // No-account tries count too, so one address can test at most 5 Emails an hour.
   const rules = attemptRules.forgot({ address: await clientAddress(), email });
-  const byAddress = await attemptLimiter.attempt([rules.address]);
-  if (!byAddress.decision.allowed) {
-    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
-    return { error: tooManyAttemptsMessage(byAddress.decision.retryAfterSeconds) };
-  }
-  if (!(await attemptLimiter.attempt([rules.email])).decision.allowed) {
-    await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
-    return reply;
+  for (const candidate of [rules.address, rules.email]) {
+    const { decision } = await attemptLimiter.attempt([candidate]);
+    if (!decision.allowed) {
+      await recordAuditEvent({ action: "auth.password_reset_request", outcome: "FAILURE", detail: "Too many attempts" });
+      return tooManyAttempts(decision.retryAfterSeconds);
+    }
   }
 
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, isDeleted: true },
+    select: { id: true, isDeleted: true, cutOffAt: true },
   });
 
-  // Only a portal User who isn't Deleted gets a link. The reply is identical either way.
-  if (user && !user.isDeleted) {
-    const redirectTo = new URL("/reset-password", process.env.NEXT_PUBLIC_APP_URL);
-    for (const [key, value] of Object.entries(resetLinkParams(email))) {
-      redirectTo.searchParams.set(key, value);
-    }
-
-    let failed = false;
-    try {
-      const result = await auth.requestPasswordReset({ email, redirectTo: redirectTo.toString() });
-      failed = Boolean(result?.error);
-    } catch {
-      // Provider outages must not disclose whether the Email has a portal User.
-      failed = true;
-    }
-
-    await recordAuditEvent({
-      action: "auth.password_reset_request",
-      outcome: failed ? "FAILURE" : "SUCCESS",
-      targetUserId: user.id,
-    });
-  } else {
+  // Owner's decision, 2026-12-21: say when no active account uses the Email, and never
+  // send a link to an unknown, Deleted or Disabled account.
+  if (!user || user.isDeleted) {
     await recordAuditEvent({
       action: "auth.password_reset_request",
       outcome: "FAILURE",
       targetUserId: user?.id,
       detail: user ? "Deleted User" : "No User for that Email",
     });
+    return { error: "No account uses this email. Check it or contact your administrator." };
+  }
+  if (isRefused(user, new Date())) {
+    await recordAuditEvent({
+      action: "auth.password_reset_request",
+      outcome: "FAILURE",
+      targetUserId: user.id,
+      detail: "Disabled User",
+    });
+    return { error: "This account is not active. Contact your administrator." };
   }
 
-  return reply;
+  const redirectTo = new URL("/reset-password", process.env.NEXT_PUBLIC_APP_URL);
+  for (const [key, value] of Object.entries(resetLinkParams(email))) {
+    redirectTo.searchParams.set(key, value);
+  }
+
+  let failed = false;
+  try {
+    const result = await auth.requestPasswordReset({ email, redirectTo: redirectTo.toString() });
+    failed = Boolean(result?.error);
+  } catch {
+    failed = true;
+  }
+
+  await recordAuditEvent({
+    action: "auth.password_reset_request",
+    outcome: failed ? "FAILURE" : "SUCCESS",
+    targetUserId: user.id,
+  });
+
+  if (failed) {
+    return { error: "We couldn't send the reset link. Try again." };
+  }
+
+  return {
+    error: null,
+    message: `A reset link is on its way to ${email}. It expires in 15 minutes.`,
+  };
 }
 
 export async function resetPasswordAction(
@@ -319,7 +337,7 @@ export async function resetPasswordAction(
   const { decision } = await attemptLimiter.attempt([perAddress]);
   if (!decision.allowed) {
     await recordAuditEvent({ action: "auth.password_reset", outcome: "FAILURE", detail: "Too many attempts" });
-    return { error: tooManyAttemptsMessage(decision.retryAfterSeconds) };
+    return tooManyAttempts(decision.retryAfterSeconds);
   }
 
   const tokenUser = await getResetTokenUser(parsed.data.token);

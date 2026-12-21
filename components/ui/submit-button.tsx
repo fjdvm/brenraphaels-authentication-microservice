@@ -13,24 +13,26 @@ export const primaryButtonClass =
 type SubmitButtonProps = {
   label: string;
   pendingLabel: string;
+  /** Keeps the button off, e.g. while an attempt limit's wait runs. */
+  disabled?: boolean;
 };
 
 // `useFormStatus` reports the form action as pending immediately. State set
 // inside a form action (e.g. `setIsPending(true)`) is batched into the action's
 // transition and isn't committed until the action finishes, so it can't drive
 // a loading indicator.
-export function SubmitButton({ label, pendingLabel }: SubmitButtonProps) {
+export function SubmitButton({ label, pendingLabel, disabled = false }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   useReportLoading(pending);
 
   return (
     <button
       className={primaryButtonClass}
-      disabled={pending}
+      disabled={pending || disabled}
       type="submit"
     >
       {pending ? pendingLabel : label}
-      {pending ? <Spinner /> : <ArrowRight aria-hidden="true" className="size-4" />}
+      {pending ? <Spinner /> : disabled ? null : <ArrowRight aria-hidden="true" className="size-4" />}
     </button>
   );
 }

@@ -27,7 +27,7 @@ describe("ForgotPasswordForm", () => {
     await requestLink("someone@company.com");
 
     expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
-    expect(screen.getByText(/If someone@company\.com belongs to a user, a reset link is on its way/)).toBeTruthy();
+    expect(screen.getByText(/A reset link is on its way to someone@company\.com\. The link expires in 15 minutes\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: /back to log in/i }).getAttribute("href")).toBe("/login");
     expect(screen.queryByLabelText("Email")).toBeNull();
   });
@@ -52,5 +52,28 @@ describe("ForgotPasswordForm", () => {
 
     await act(async () => settle({ error: null, message: "sent" }));
     expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
+  });
+
+  it("says when no account uses the email, and keeps the form", async () => {
+    forgotPasswordAction.mockResolvedValue({ error: "No account uses this email. Check it or contact your administrator." });
+    await requestLink("nobody@company.com");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No account uses this email. Check it or contact your administrator.",
+    );
+    expect(screen.queryByRole("heading", { name: "Check your email" })).toBeNull();
+  });
+
+  it("turns the button off with a live countdown while the attempt limit lasts, then back on", async () => {
+    forgotPasswordAction.mockResolvedValue({ error: "Too many attempts. Try again in 1 minute.", retryAfterSeconds: 2 });
+    await requestLink("someone@company.com");
+
+    const waiting = await screen.findByRole("button", { name: /try again in 0:0[12]/i });
+    expect(waiting.hasAttribute("disabled")).toBe(true);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/^Too many attempts\. Try again in 0:0[12]\.$/);
+
+    const ready = await screen.findByRole("button", { name: /send reset link/i }, { timeout: 4000 });
+    expect(ready.hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
